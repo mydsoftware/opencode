@@ -23,23 +23,32 @@ apt-get install -y --no-install-recommends \
   sqlite3 libsqlite3-dev libssl-dev \
   unzip zip xz-utils file jq
 
-if ! command -v bun >/dev/null 2>&1; then
-  echo
-  echo "Installing Bun in Ubuntu proot..."
-  curl -fsSL https://bun.sh/install | bash
-fi
-
+REQUIRED_BUN_VERSION="1.4.4"
 export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
 export PATH="$BUN_INSTALL/bin:$PATH"
+
+CURRENT_BUN_VERSION="$(bun --version 2>/dev/null || true)"
+if [[ "$CURRENT_BUN_VERSION" != "$REQUIRED_BUN_VERSION" ]]; then
+  echo
+  echo "Installing required Bun version $REQUIRED_BUN_VERSION (found: ${CURRENT_BUN_VERSION:-none})..."
+  curl -fsSL https://bun.sh/install | bash -s "bun-v$REQUIRED_BUN_VERSION"
+  export PATH="$BUN_INSTALL/bin:$PATH"
+fi
 
 if ! command -v bun >/dev/null 2>&1; then
   echo "Bun installation did not produce an executable." >&2
   exit 1
 fi
 
+ACTUAL_BUN_VERSION="$(bun --version)"
+if [[ "$ACTUAL_BUN_VERSION" != "$REQUIRED_BUN_VERSION" ]]; then
+  echo "Expected Bun $REQUIRED_BUN_VERSION but found $ACTUAL_BUN_VERSION." >&2
+  exit 1
+fi
+
 echo
-echo "Bun version: $(bun --version)"
-echo "Required repository version: 1.4.4 (see root package.json)"
+echo "Bun version: $ACTUAL_BUN_VERSION"
+echo "Required repository version: $REQUIRED_BUN_VERSION (matched)"
 echo "Node: $(command -v node || true)"
 echo "Git: $(git --version)"
 echo "Python: $(python3 --version)"
