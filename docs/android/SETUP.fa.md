@@ -14,7 +14,13 @@ pkg update -y
 pkg install -y git curl proot-distro openssh
 ```
 
-یا اسکریپت آماده را از ریشه مخزن اجرا کنید:
+برای بررسی وضعیت Termux پیش از ورود به Ubuntu:
+
+```bash
+bash scripts/android/diagnose-termux.sh
+```
+
+یا اسکریپت آماده نصب ابزارهای پایه را از ریشه مخزن اجرا کنید:
 
 ```bash
 bash scripts/android/bootstrap-termux.sh
@@ -53,6 +59,8 @@ bash scripts/android/diagnose-ubuntu.sh
 ```
 
 خروجی کامل را ارسال کنید. این گزارش فقط نسخه‌ها، معماری، حافظه و فضای دیسک را نمایش می‌دهد و رمز یا محتوای فایل‌ها را جمع‌آوری نمی‌کند.
+
+نسخه Bun در اسکریپت روی `1.4.4` قفل شده است تا با مقدار `packageManager` مخزن یکسان باشد. نصب نسخه مشخص با پارامتر tag در راهنمای رسمی Bun مستند شده است. <Link url="https://bun.com/docs/installation" title="راهنمای نصب رسمی Bun"/>. <Cite refs={["turn659893search0"]}/>
 
 ## معیار عبور از آماده‌سازی
 - [ ] Termux و proot-distro سالم
