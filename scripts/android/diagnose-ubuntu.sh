@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -u
 
+# Detect Bun installed under the Ubuntu user home in fresh shells.
+export PATH="$HOME/.bun/bin:$PATH"
+
 echo "== MyOpenCode Android runtime diagnostic =="
 printf 'Date: '; date -Is 2>/dev/null || date
 printf 'Kernel: '; uname -a
