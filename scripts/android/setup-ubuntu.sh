@@ -27,6 +27,14 @@ REQUIRED_BUN_VERSION="1.4.4"
 export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
+# Keep Bun available in future Ubuntu proot login shells.
+for startup_file in "$HOME/.profile" "$HOME/.bashrc"; do
+  touch "$startup_file"
+  if ! grep -Fqx 'export PATH="$HOME/.bun/bin:$PATH"' "$startup_file"; then
+    printf '\n# MyOpenCode: Bun runtime\nexport PATH="$HOME/.bun/bin:$PATH"\n' >> "$startup_file"
+  fi
+done
+
 CURRENT_BUN_VERSION="$(bun --version 2>/dev/null || true)"
 if [[ "$CURRENT_BUN_VERSION" != "$REQUIRED_BUN_VERSION" ]]; then
   echo
