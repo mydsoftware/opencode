@@ -9,7 +9,7 @@
 ```powershell
 $env:BROWSER_AGENT_ADMIN_TOKEN = "یک-رمز-تصادفی-حداقل-۲۴-کاراکتر"
 $env:BROWSER_AGENT_HOST = "127.0.0.1"
-$env:BROWSER_AGENT_ALLOWED_ORIGIN = "http://localhost:4096"
+$env:BROWSER_AGENT_CORS_ORIGIN = "http://localhost:4096"
 bun run --cwd packages/browser-agent server
 ```
 
