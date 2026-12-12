@@ -94,6 +94,7 @@ const server = Bun.serve<{ deviceId?: string }>({
       if (!action && request.method === "GET") return json(task)
       if (action === "events" && request.method === "GET") return json(store.events(id))
       if (action === "approve" && request.method === "POST") {
+        store.updateTask(id, { state: "running" })
         store.event(id, "task.approved", {})
         sockets.get(task.deviceId)?.send(JSON.stringify({ type: "task.approved", taskId: id }))
         return json({ ok: true })
@@ -121,6 +122,7 @@ const server = Bun.serve<{ deviceId?: string }>({
         sockets.set(device.id, socket)
         store.touchDevice(device.id)
         socket.send(JSON.stringify({ type: "agent.ready", deviceId: device.id }))
+        for (const task of store.queuedTasks(device.id)) socket.send(JSON.stringify({ type: "task.offer", task }))
         return
       }
       const deviceId = socket.data.deviceId
@@ -140,7 +142,7 @@ const server = Bun.serve<{ deviceId?: string }>({
         const task = store.getTask(packet.taskId)
         if (!task || task.deviceId !== deviceId) return
         const state = packet.type === "task.succeeded" ? "succeeded" :
-          packet.type === "task.failed" ? "failed" : "awaiting_approval"
+          packet.type === "task.failed" ? "failed" : packet.type === "task.cancelled" ? "cancelled" : "awaiting_approval"
         store.updateTask(task.id, { state, ...(packet.result !== undefined ? { result: packet.result } : {}),
           ...(typeof packet.error === "string" ? { error: packet.error.slice(0, 1000) } : {}) })
       }
