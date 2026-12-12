@@ -13,12 +13,18 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class BrowserAgentService : Service() {
     private val client = OkHttpClient.Builder().pingInterval(25, TimeUnit.SECONDS).build()
     private var socket: WebSocket? = null
     private var deviceToken = ""\n    private var adminToken = ""
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel()
@@ -65,18 +71,35 @@ class BrowserAgentService : Service() {
     }
 
     private fun execute(ws: WebSocket, task: JSONObject) {
-        val id = task.optString("id")
-        ws.send(JSONObject().put("type", "task.started").put("taskId", id).toString())
-        val steps = task.optJSONArray("steps") ?: run { fail(ws, id, "Missing steps"); return }
-        // This first Android milestone accepts only safe, read-only navigation and text extraction.
-        for (index in 0 until steps.length()) {
-            val step = steps.optJSONObject(index) ?: continue
-            if (step.optString("type") !in setOf("goto", "text")) {
-                fail(ws, id, "Android MVP currently allows only goto and text steps"); return
+        scope.launch {
+            val id = task.optString("id")
+            try {
+                ws.send(JSONObject().put("type", "task.started").put("taskId", id).toString())
+                val steps = task.optJSONArray("steps") ?: error("Missing steps")
+                val results = org.json.JSONArray()
+                for (index in 0 until steps.length()) {
+                    val step = steps.optJSONObject(index) ?: error("Invalid step at $index")
+                    when (step.optString("type")) {
+                        "goto" -> {
+                            val target = step.optString("url")
+                            require(target.startsWith("https://")) { "Android agent only permits HTTPS navigation" }
+                            BrowserRuntime.navigate(target)
+                            results.put(JSONObject().put("type", "navigation").put("url", target))
+                        }
+                        "text" -> {
+                            val selector = step.optString("selector").ifBlank { null }
+                            val value = BrowserRuntime.text(selector)
+                            results.put(JSONObject().put("type", "text").put("value", value.take(20000)))
+                        }
+                        else -> error("Unsupported Android browser step: ${step.optString("type")}")
+                    }
+                    ws.send(JSONObject().put("type", "task.progress").put("taskId", id).put("currentStep", index + 1).toString())
+                }
+                ws.send(JSONObject().put("type", "task.succeeded").put("taskId", id).put("result", results).toString())
+            } catch (error: Throwable) {
+                fail(ws, id, error.message ?: "Android browser task failed")
             }
-            ws.send(JSONObject().put("type", "task.progress").put("taskId", id).put("currentStep", index + 1).toString())
         }
-        ws.send(JSONObject().put("type", "task.failed").put("taskId", id).put("error", "Android WebView command bridge is not yet attached to the active browser view").toString())
     }
 
     private fun fail(ws: WebSocket, id: String, reason: String) {
@@ -94,5 +117,5 @@ class BrowserAgentService : Service() {
         return builder.setContentTitle("OpenCode Browser Agent").setContentText(text).setSmallIcon(android.R.drawable.ic_menu_view).build()
     }
     override fun onBind(intent: Intent?): IBinder? = null
-    override fun onDestroy() { socket?.close(1000, "stopped"); client.dispatcher.executorService.shutdown(); super.onDestroy() }
+    override fun onDestroy() { socket?.close(1000, "stopped"); scope.cancel(); client.dispatcher.executorService.shutdown(); super.onDestroy() }
 }
