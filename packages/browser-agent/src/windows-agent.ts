@@ -11,16 +11,20 @@ let socket: WebSocket | undefined
 let reconnectDelay = 1000
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 let stopped = false
+let authenticated = false
+const pendingPackets: unknown[] = []
 let context: BrowserContext | undefined
 let page: Page | undefined
 let activeTask: string | undefined
 let cancelled = false
 
 const send = (packet: unknown) => {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet))
+  if (authenticated && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet))
+  else pendingPackets.push(packet)
 }
 const connect = () => {
   if (stopped || (socket && [WebSocket.CONNECTING, WebSocket.OPEN].includes(socket.readyState))) return
+  authenticated = false
   socket = new WebSocket(wsUrl)
   const current = socket
   current.addEventListener("open", () => {
@@ -30,11 +34,16 @@ const connect = () => {
   current.addEventListener("message", event => {
     let packet: any
     try { packet = JSON.parse(String(event.data)) } catch { return }
+    if (packet.type === "agent.ready") {
+      authenticated = true
+      while (pendingPackets.length && current.readyState === WebSocket.OPEN) current.send(JSON.stringify(pendingPackets.shift()))
+      return
+    }
     if (packet.type === "task.offer") void runTask(packet.task)
     if (packet.type === "task.approved" && typeof packet.taskId === "string") approvedTasks.add(packet.taskId)
     if (packet.type === "task.cancel" && packet.taskId === activeTask) cancelled = true
   })
-  current.addEventListener("close", scheduleReconnect, { once: true })
+  current.addEventListener("close", () => { authenticated = false; scheduleReconnect() }, { once: true })
   current.addEventListener("error", () => current.close(), { once: true })
 }
 const scheduleReconnect = () => {
