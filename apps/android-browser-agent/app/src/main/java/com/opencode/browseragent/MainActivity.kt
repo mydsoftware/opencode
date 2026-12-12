@@ -1,6 +1,7 @@
 package com.opencode.browseragent
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.ViewGroup
@@ -19,8 +20,8 @@ import java.net.InetAddress
 import java.net.URI
 
 object AgentPrefs {
-    fun get(activity: Activity) = EncryptedSharedPreferences.create(
-        activity,
+    fun get(context: Context) = EncryptedSharedPreferences.create(
+        context,
         "browser-agent-secrets",
         MasterKey.Builder(activity).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
@@ -83,6 +84,10 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                     !BrowserRuntime.safeUrl(request.url.toString())
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    BrowserRuntime.pageFinished(view)
+                }
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     if (BrowserRuntime.safeUrl(request.url.toString())) return null
                     return WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
