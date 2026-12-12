@@ -16,12 +16,12 @@ object BrowserRuntime {
 
     fun safeUrl(raw: String): Boolean = runCatching {
         val uri = URI(raw)
-        require(uri.scheme == "https" || uri.scheme == "http")
+        require(uri.scheme == "https")
         val host = uri.host ?: error("Missing host")
-        require(host != "localhost" && !host.endsWith(".localhost"))
+        require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") && !host.endsWith(".internal"))
         InetAddress.getAllByName(host).all { address ->
             !address.isAnyLocalAddress && !address.isLoopbackAddress &&
-                !address.isLinkLocalAddress && !address.isSiteLocalAddress && !address.isMulticastAddress
+                !address.isLinkLocalAddress && !address.isSiteLocalAddress && !address.isMulticastAddress &&\n                !address.hostAddress.lowercase().startsWith("fc") && !address.hostAddress.lowercase().startsWith("fd")
         }
     }.getOrDefault(false)
 
