@@ -18,9 +18,15 @@ describe("browser agent store", () => {
       state: "queued", currentStep: 0, createdAt: now, updatedAt: now,
     })
     expect(store.getTask("task-1")?.state).toBe("queued")
+    expect(store.queuedTasks("device-1").map(task => task.id)).toEqual(["task-1"])
     store.updateTask("task-1", { state: "running", currentStep: 1 })
     expect(store.getTask("task-1")).toMatchObject({ state: "running", currentStep: 1 })
+    expect(store.queuedTasks("device-1")).toEqual([])
     expect(store.events("task-1").map((event: any) => event.type)).toEqual(["task.created", "task.updated"])
+    store.addPairCode("expired", now - 1)
+    expect(store.redeemPairCode("expired", {
+      id: "device-expired", name: "Expired", platform: "android", tokenHash: "expired-token",
+    })).toBe(false)
     store.close()
   })
 })
