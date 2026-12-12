@@ -136,7 +136,7 @@ const server = Bun.serve<{ deviceId?: string }>({
           store.event(task.id, "step.progress", packet)
         }
       }
-      if (["task.succeeded", "task.failed", "task.awaiting_approval"].includes(packet.type) && typeof packet.taskId === "string") {
+      if (["task.succeeded", "task.failed", "task.cancelled", "task.awaiting_approval"].includes(packet.type) && typeof packet.taskId === "string") {
         const task = store.getTask(packet.taskId)
         if (!task || task.deviceId !== deviceId) return
         const state = packet.type === "task.succeeded" ? "succeeded" :
