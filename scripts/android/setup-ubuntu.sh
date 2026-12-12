@@ -23,6 +23,26 @@ apt-get install -y --no-install-recommends \
   sqlite3 libsqlite3-dev libssl-dev \
   unzip zip xz-utils file jq
 
+# Vite 8 requires a modern Node.js runtime; install Node.js 22 LTS and npm for npm run commands.
+NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])' 2>/dev/null || echo 0)"
+if [[ "$NODE_MAJOR" -lt 22 ]] || ! command -v npm >/dev/null 2>&1; then
+  echo
+  echo "Installing Node.js 22 LTS and npm..."
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  apt-get install -y --no-install-recommends nodejs
+fi
+
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+  echo "Node.js 22 and npm are required for npm run web commands." >&2
+  exit 1
+fi
+
+NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+if [[ "$NODE_MAJOR" -lt 22 ]]; then
+  echo "Expected Node.js 22 or newer; found $(node --version)." >&2
+  exit 1
+fi
+
 REQUIRED_BUN_VERSION="1.4.4"
 export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
 export PATH="$BUN_INSTALL/bin:$PATH"
@@ -57,7 +77,8 @@ fi
 echo
 echo "Bun version: $ACTUAL_BUN_VERSION"
 echo "Required repository version: $REQUIRED_BUN_VERSION (matched)"
-echo "Node: $(command -v node || true)"
+echo "Node: $(node --version)"
+echo "npm: $(npm --version)"
 echo "Git: $(git --version)"
 echo "Python: $(python3 --version)"
 echo "SQLite: $(sqlite3 --version | head -n 1)"
