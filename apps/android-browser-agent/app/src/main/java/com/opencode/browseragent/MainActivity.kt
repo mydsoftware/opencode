@@ -89,7 +89,7 @@ class MainActivity : Activity() {
                     BrowserRuntime.pageFinished(view)
                 }
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                    if (BrowserRuntime.safeUrl(request.url.toString())) return null
+                    if (BrowserRuntime.safeResourceUrl(request.url.toString())) return null
                     return WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
                 }
             }
