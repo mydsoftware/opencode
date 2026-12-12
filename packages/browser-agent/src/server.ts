@@ -7,6 +7,7 @@ if (!adminToken || adminToken.length < 24) {
 }
 const port = Number(process.env.BROWSER_AGENT_PORT ?? 8787)
 const host = process.env.BROWSER_AGENT_HOST ?? "127.0.0.1"
+const allowedOrigin = process.env.BROWSER_AGENT_CORS_ORIGIN ?? "http://localhost:4096"
 const store = new Store()
 const sockets = new Map<string, ServerWebSocket<{ deviceId?: string }>>()
 const hash = (value: string) => createHash("sha256").update(value).digest("hex")
@@ -15,7 +16,7 @@ const safeEqual = (a: string, b: string) => {
   const right = Buffer.from(b)
   return left.length === right.length && timingSafeEqual(left, right)
 }
-const json = (data: unknown, status = 200) => Response.json(data, { status })
+const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Access-Control-Allow-Origin": allowedOrigin, "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Vary": "Origin" } })
 const readJson = async (request: Request) => {
   try { return await request.json() as Record<string, unknown> } catch { return null }
 }
