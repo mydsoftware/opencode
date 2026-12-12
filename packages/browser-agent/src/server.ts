@@ -41,6 +41,16 @@ const server = Bun.serve<{ deviceId?: string }>({
   port,
   fetch: async (request, server) => {
     const url = new URL(request.url)
+    const origin = request.headers.get("origin")
+    if (origin && origin !== allowedOrigin) return json({ error: "Origin not allowed" }, 403)
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: {
+        "Access-Control-Allow-Origin": allowedOrigin,
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Vary": "Origin",
+      } })
+    }
     if (url.pathname === "/health") return json({ ok: true, service: "opencode-browser-agent", version: 1 })
 
     if (url.pathname === "/ws") {
