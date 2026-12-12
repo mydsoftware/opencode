@@ -28,4 +28,10 @@ jobs:
           gradle-version: "8.11.1"
       - name: Assemble Android debug APK
         working-directory: apps/android-browser-agent
-        run: gradle :app:assembleDebug\n      - name: Upload debug APK\n        uses: actions/upload-artifact@v4\n        with:\n          name: opencode-browser-agent-android-debug\n          path: apps/android-browser-agent/app/build/outputs/apk/debug/app-debug.apk\n          if-no-files-found: error
+        run: gradle :app:assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-browser-agent-android-debug
+          path: apps/android-browser-agent/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
