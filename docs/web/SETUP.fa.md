@@ -30,7 +30,15 @@ bun install --filter '@opencode/app' --filter '@opencode/cli'
 npm run dev:web:server
 ```
 
-این فرمان API را روی `http://127.0.0.1:4096` اجرا می‌کند.
+این فرمان API را روی `http://127.0.0.1:4096` اجرا می‌کند. برای استفاده از مدل محلی گوشی، پیکربندی موجود را به سرور بدهید و یک رمز محلی تعیین کنید:
+
+```bash
+OPENCODE_CONFIG="$HOME/.config/opencode/phone-local.json" \\
+OPENCODE_SERVER_PASSWORD="یک-رمز-محلی-قوی" \\
+npm run dev:web:server
+```
+
+همین رمز را در فرم اتصال رابط وب وارد کنید. چون سرور فقط روی `127.0.0.1` گوش می‌دهد، از شبکه عمومی در دسترس نیست.
 
 ترمینال دوم: رابط وب:
 
