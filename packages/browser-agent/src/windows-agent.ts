@@ -65,7 +65,8 @@ const runTask = async (task: any) => {
     }
     send({ type: "task.succeeded", taskId: task.id, result: output })
   } catch (error) {
-    send({ type: "task.failed", taskId: task.id, error: error instanceof Error ? error.message : String(error) })
+    if (cancelled) send({ type: "task.cancelled", taskId: task.id })
+    else send({ type: "task.failed", taskId: task.id, error: error instanceof Error ? error.message : String(error) })
   } finally {
     activeTask = undefined
   }
