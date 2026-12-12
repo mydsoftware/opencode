@@ -55,41 +55,41 @@ const server = Bun.serve<{ deviceId?: string }>({
     if (url.pathname === "/health") return json({ ok: true, service: "opencode-browser-agent", version: 1 })
 
     if (url.pathname === "/ws") {
-      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "WebSocket required" }, 426, request)
-      if (!server.upgrade(request, { data: {} })) return json({ error: "Upgrade failed" }, 400, request)
+      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "WebSocket required" }, 426)
+      if (!server.upgrade(request, { data: {} })) return json({ error: "Upgrade failed" }, 400)
       return undefined
     }
 
     if (url.pathname === "/api/pair/redeem" && request.method === "POST") {
       const body = await readJson(request)
       if (!body || typeof body.code !== "string" || typeof body.name !== "string" ||
-        !["windows", "android"].includes(String(body.platform))) return json({ error: "Invalid pairing request" }, 400, request)
+        !["windows", "android"].includes(String(body.platform))) return json({ error: "Invalid pairing request" }, 400)
       const deviceToken = randomBytes(32).toString("base64url")
       const deviceId = randomUUID()
       const accepted = store.redeemPairCode(hash(body.code), {
         id: deviceId, name: body.name.slice(0, 80), platform: String(body.platform), tokenHash: hash(deviceToken),
       })
-      if (!accepted) return json({ error: "Pairing code is invalid, expired, or already used" }, 400, request)
-      return json({ deviceId, deviceToken }, 200, request)
+      if (!accepted) return json({ error: "Pairing code is invalid, expired, or already used" }, 400)
+      return json({ deviceId, deviceToken }, 200)
     }
 
-    if (!admin(request)) return json({ error: "Unauthorized" }, 401, request)
+    if (!admin(request)) return json({ error: "Unauthorized" }, 401)
 
     if (url.pathname === "/api/pair" && request.method === "POST") {
       const code = randomBytes(18).toString("base64url")
       store.addPairCode(hash(code), Date.now() + 5 * 60_000)
-      return json({ code, expiresInSeconds: 300 }, 200, request)
+      return json({ code, expiresInSeconds: 300 }, 200)
     }
-    if (url.pathname === "/api/devices" && request.method === "GET") return json(store.listDevices(), 200, request)
-    if (url.pathname === "/api/tasks" && request.method === "GET") return json(store.listTasks(), 200, request)
+    if (url.pathname === "/api/devices" && request.method === "GET") return json(store.listDevices(), 200)
+    if (url.pathname === "/api/tasks" && request.method === "GET") return json(store.listTasks(), 200)
     if (url.pathname === "/api/tasks" && request.method === "POST") {
       const body = await readJson(request)
       if (!body || typeof body.deviceId !== "string" || typeof body.goal !== "string" ||
         !body.goal.trim() || body.goal.length > 2000 || !validSteps(body.steps)) {
-        return json({ error: "Expected deviceId, goal and 1-40 valid browser steps" }, 400, request)
+        return json({ error: "Expected deviceId, goal and 1-40 valid browser steps" }, 400)
       }
       const device = (store.listDevices() as any[]).find(item => item.id === body.deviceId)
-      if (!device) return json({ error: "Unknown device" }, 404, request)
+      if (!device) return json({ error: "Unknown device" }, 404)
       const task: BrowserTask = {
         id: randomUUID(), deviceId: device.id, goal: body.goal, steps: body.steps,
         state: "queued", currentStep: 0, createdAt: Date.now(), updatedAt: Date.now(),
@@ -97,30 +97,30 @@ const server = Bun.serve<{ deviceId?: string }>({
       store.createTask(task)
       const socket = sockets.get(device.id)
       socket?.send(JSON.stringify({ type: "task.offer", task }))
-      return json(task, 201, request)
+      return json(task, 201)
     }
     const match = url.pathname.match(/^\/api\/tasks\/([^/]+)(?:\/(approve|cancel|events))?$/)
     if (match) {
       const [, id, action] = match
       const task = store.getTask(id)
-      if (!task) return json({ error: "Task not found" }, 404, request)
-      if (!action && request.method === "GET") return json(task, 200, request)
-      if (action === "events" && request.method === "GET") return json(store.events(id), 200, request)
+      if (!task) return json({ error: "Task not found" }, 404)
+      if (!action && request.method === "GET") return json(task, 200)
+      if (action === "events" && request.method === "GET") return json(store.events(id), 200)
       if (action === "approve" && request.method === "POST") {
-        if (task.state !== "awaiting_approval") return json({ error: "Task is not waiting for approval" }, 409, request)
+        if (task.state !== "awaiting_approval") return json({ error: "Task is not waiting for approval" }, 409)
         store.updateTask(id, { state: "running" })
         store.event(id, "task.approved", {})
         sockets.get(task.deviceId)?.send(JSON.stringify({ type: "task.approved", taskId: id }))
-        return json({ ok: true }, 200, request)
+        return json({ ok: true }, 200)
       }
       if (action === "cancel" && request.method === "POST") {
-        if (["succeeded", "failed", "cancelled"].includes(task.state)) return json({ error: "Task is already finished" }, 409, request)
+        if (["succeeded", "failed", "cancelled"].includes(task.state)) return json({ error: "Task is already finished" }, 409)
         store.updateTask(id, { state: "cancelled" })
         sockets.get(task.deviceId)?.send(JSON.stringify({ type: "task.cancel", taskId: id }))
-        return json({ ok: true }, 200, request)
+        return json({ ok: true }, 200)
       }
     }
-    return json({ error: "Not found" }, 404, request)
+    return json({ error: "Not found" }, 404)
   },
   websocket: {
     open(socket) {},
