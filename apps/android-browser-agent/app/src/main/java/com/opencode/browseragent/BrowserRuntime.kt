@@ -38,6 +38,11 @@ object BrowserRuntime {
         }
     }.getOrDefault(false)
 
+    fun safeResourceUrl(raw: String): Boolean = runCatching {
+        val scheme = URI(raw).scheme?.lowercase()
+        scheme != "http" && scheme != "https" || safeUrl(raw)
+    }.getOrDefault(false)
+
     suspend fun navigate(url: String) {
         val view = webView ?: error("Open the Android agent browser before sending tasks")
         require(safeUrl(url)) { "Android blocked a local, private, or unsupported URL" }
