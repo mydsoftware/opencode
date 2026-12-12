@@ -28,7 +28,7 @@ jobs:
           bun-version: "1.4.4"
       - name: Install workspace dependencies
         run: bun install --no-save
-      - name: Test browser-agent store and task lifecycle
+      - name: Test browser-agent HTTP, WebSocket and task lifecycle
         run: bun run --cwd packages/browser-agent test
       - name: Typecheck OpenCode dashboard
         run: bun run --cwd packages/app typecheck
