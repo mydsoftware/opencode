@@ -18,27 +18,27 @@ import java.util.concurrent.TimeUnit
 class BrowserAgentService : Service() {
     private val client = OkHttpClient.Builder().pingInterval(25, TimeUnit.SECONDS).build()
     private var socket: WebSocket? = null
-    private var deviceToken = ""
+    private var deviceToken = ""\n    private var adminToken = ""
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel()
         startForeground(41, notification("عامل مرورگر فعال است"))
         val server = intent?.getStringExtra("server")?.trimEnd('/') ?: return START_NOT_STICKY
-        deviceToken = intent.getStringExtra("token").orEmpty()
+        deviceToken = intent.getStringExtra("token").orEmpty()\n        adminToken = intent.getStringExtra("adminToken").orEmpty()
         val pairCode = intent.getStringExtra("pairCode").orEmpty()
-        if (deviceToken.isBlank() && pairCode.isNotBlank()) redeem(server, pairCode) { token ->
+        if (deviceToken.isBlank() && pairCode.isNotBlank() && adminToken.isNotBlank()) redeem(server, pairCode, adminToken) { token ->
             deviceToken = token
             connect(server)
         } else if (deviceToken.isNotBlank()) connect(server)
         return START_STICKY
     }
 
-    private fun redeem(server: String, code: String, done: (String) -> Unit) {
+    private fun redeem(server: String, code: String, admin: String, done: (String) -> Unit) {
         val body = okhttp3.RequestBody.create(
             okhttp3.MediaType.parse("application/json"),
             JSONObject().put("code", code).put("name", Build.MODEL).put("platform", "android").toString()
         )
-        val request = Request.Builder().url("$server/api/pair/redeem").post(body).build()
+        val request = Request.Builder().url("$server/api/pair/redeem").header("Authorization", "Bearer $admin").post(body).build()
         client.newCall(request).enqueue(object : okhttp3.Callback {
             override fun onFailure(call: okhttp3.Call, e: java.io.IOException) { stopSelf() }
             override fun onResponse(call: okhttp3.Call, response: Response) {
