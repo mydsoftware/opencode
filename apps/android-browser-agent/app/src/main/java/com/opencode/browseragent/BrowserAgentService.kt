@@ -33,6 +33,7 @@ import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.util.ArrayDeque
 import java.util.concurrent.TimeUnit
 
 class BrowserAgentService : Service() {
@@ -42,6 +43,7 @@ class BrowserAgentService : Service() {
     private val taskMutex = Mutex()
     private val jobs = mutableMapOf<String, Job>()
     private val approvals = mutableMapOf<String, CompletableDeferred<Unit>>()
+    private val pendingPackets = ArrayDeque<String>()
     private var socket: WebSocket? = null
     private var server = ""
     private var token = ""
@@ -92,6 +94,7 @@ class BrowserAgentService : Service() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val packet = runCatching { JSONObject(text) }.getOrNull() ?: return
                 when (packet.optString("type")) {
+                    "agent.ready" -> flushPending()
                     "task.offer" -> packet.optJSONObject("task")?.let(::offer)
                     "task.approved" -> approvals[packet.optString("taskId")]?.complete(Unit)
                     "task.cancel" -> jobs[packet.optString("taskId")]?.cancel()
@@ -202,7 +205,20 @@ class BrowserAgentService : Service() {
         return result.opt("value")
     }
 
-    private fun send(packet: JSONObject) { socket?.send(packet.toString()) }
+    @Synchronized
+    private fun send(packet: JSONObject) {
+        val encoded = packet.toString()
+        if (socket?.send(encoded) != true) pendingPackets.addLast(encoded)
+    }
+
+    @Synchronized
+    private fun flushPending() {
+        while (pendingPackets.isNotEmpty()) {
+            val next = pendingPackets.first()
+            if (socket?.send(next) != true) return
+            pendingPackets.removeFirst()
+        }
+    }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
