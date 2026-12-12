@@ -1,3 +1,4 @@
+import { lookup } from "node:dns/promises"
 import { chromium, type BrowserContext, type Page } from "playwright"
 
 const serverUrl = process.env.BROWSER_AGENT_URL
@@ -15,13 +16,24 @@ let cancelled = false
 const send = (packet: unknown) => {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet))
 }
-const safeUrl = (raw: string) => {
+const privateAddress = (address: string) => {
+  const value = address.toLowerCase()
+  if (value.includes(":")) return value === "::1" || value.startsWith("fc") || value.startsWith("fd") ||
+    value.startsWith("fe80:") || value.startsWith("::ffff:127.") || value.startsWith("::ffff:10.") ||
+    value.startsWith("::ffff:192.168.")
+  const parts = value.split(".").map(Number)
+  return parts.length === 4 && (parts[0] === 0 || parts[0] === 10 || parts[0] === 127 ||
+    parts[0] >= 224 || (parts[0] === 169 && parts[1] === 254) ||
+    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+    (parts[0] === 192 && parts[1] === 168))
+}
+const safeUrl = async (raw: string) => {
   const url = new URL(raw)
   if (!["http:", "https:"].includes(url.protocol)) throw new Error("Only HTTP and HTTPS URLs are allowed.")
   const host = url.hostname.toLowerCase()
-  if (host === "localhost" || host.endsWith(".localhost") || host === "::1" ||
-    /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
-    /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
+  if (host === "localhost" || host.endsWith(".localhost")) throw new Error("Localhost access is blocked.")
+  const addresses = await lookup(host, { all: true, verbatim: true })
+  if (!addresses.length || addresses.some(item => privateAddress(item.address))) {
     throw new Error("Access to local and private network addresses is blocked by default.")
   }
   return url.href
@@ -30,6 +42,10 @@ const ensureBrowser = async () => {
   if (context && page && !page.isClosed()) return
   const browser = await chromium.launch({ headless: false })
   context = await browser.newContext()
+  await context.route("**/*", async route => {
+    try { await safeUrl(route.request().url()); await route.continue() }
+    catch { await route.abort() }
+  })
   page = await context.newPage()
 }
 const runTask = async (task: any) => {
@@ -53,7 +69,7 @@ const runTask = async (task: any) => {
         })
       }
       const current = page!
-      if (step.type === "goto") await current.goto(safeUrl(step.url), { waitUntil: "domcontentloaded", timeout: 30000 })
+      if (step.type === "goto") await current.goto(await safeUrl(step.url), { waitUntil: "domcontentloaded", timeout: 30000 })
       else if (step.type === "click") await current.locator(step.selector).first().click({ timeout: 10000 })
       else if (step.type === "fill") await current.locator(step.selector).first().fill(step.value, { timeout: 10000 })
       else if (step.type === "scroll") await current.mouse.wheel(step.x ?? 0, step.y ?? 500)
