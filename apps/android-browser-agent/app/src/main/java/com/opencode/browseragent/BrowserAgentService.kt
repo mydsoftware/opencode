@@ -87,7 +87,7 @@ class BrowserAgentService : Service() {
                             results.put(JSONObject().put("type", "navigation").put("url", target))
                         }
                         "text" -> {
-                            val selector = step.optString("selector").ifBlank { null }
+                            val selector = step.optString("selector").takeIf { it.isNotBlank() }
                             val value = BrowserRuntime.text(selector)
                             results.put(JSONObject().put("type", "text").put("value", value.take(20000)))
                         }
