@@ -1,7 +1,8 @@
 package com.opencode.browseragent
 
 import android.webkit.WebView
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONTokener
 import java.net.InetAddress
@@ -11,24 +12,40 @@ import kotlin.coroutines.resumeWithException
 
 object BrowserRuntime {
     @Volatile var webView: WebView? = null
+    @Volatile private var navigation: CompletableDeferred<Unit>? = null
+
     fun attach(view: WebView) { webView = view }
-    fun detach(view: WebView) { if (webView === view) webView = null }
+    fun detach(view: WebView) {
+        if (webView === view) {
+            webView = null
+            navigation?.cancel()
+            navigation = null
+        }
+    }
+
+    fun pageFinished(view: WebView) {
+        if (webView === view) navigation?.complete(Unit)
+    }
 
     fun safeUrl(raw: String): Boolean = runCatching {
         val uri = URI(raw)
-        require(uri.scheme == "https")
+        require(uri.scheme == "https" || uri.scheme == "http")
         val host = uri.host ?: error("Missing host")
-        require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") && !host.endsWith(".internal"))
+        require(host != "localhost" && !host.endsWith(".localhost"))
         InetAddress.getAllByName(host).all { address ->
             !address.isAnyLocalAddress && !address.isLoopbackAddress &&
-                !address.isLinkLocalAddress && !address.isSiteLocalAddress && !address.isMulticastAddress &&\n                !address.hostAddress.lowercase().startsWith("fc") && !address.hostAddress.lowercase().startsWith("fd")
+                !address.isLinkLocalAddress && !address.isSiteLocalAddress && !address.isMulticastAddress
         }
     }.getOrDefault(false)
 
     suspend fun navigate(url: String) {
         val view = webView ?: error("Open the Android agent browser before sending tasks")
+        require(safeUrl(url)) { "Android blocked a local, private, or unsupported URL" }
+        val loaded = CompletableDeferred<Unit>()
+        navigation = loaded
         view.post { view.loadUrl(url) }
-        delay(1800)
+        try { withTimeout(30_000) { loaded.await() } }
+        finally { if (navigation === loaded) navigation = null }
     }
 
     suspend fun evaluate(script: String): Any? {
