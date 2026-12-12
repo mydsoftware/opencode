@@ -1,83 +1,78 @@
-# عامل کنترل مرورگر OpenCode — ویندوز
+# عامل کنترل مرورگر OpenCode
 
-این بسته، سرویس مرکزی سبک و عامل ویندوز MVP را اضافه می‌کند. کنترل اندروید در فاز جداگانه با اپ Kotlin پیاده‌سازی خواهد شد.
+هسته مستقل کنترل مرورگر، داشبورد وب و عامل‌های ویندوز/اندروید.
 
-## نیازمندی‌ها
+## اجرای هسته روی ویندوز
 
-- Bun مطابق نسخه قفل‌شده مخزن (1.4.4)
-- نصب وابستگی‌های workspace
-- Windows با Chrome/Chromium سازگار با Playwright
-
-## اجرای سرور
-
-در ریشه مخزن:
+در ریشه مخزن و PowerShell:
 
 ```powershell
 $env:BROWSER_AGENT_ADMIN_TOKEN = "یک-رمز-تصادفی-حداقل-۲۴-کاراکتر"
 $env:BROWSER_AGENT_HOST = "127.0.0.1"
-$env:BROWSER_AGENT_CORS_ORIGIN = "http://localhost:4096"
+$env:BROWSER_AGENT_ALLOWED_ORIGIN = "http://localhost:4096"
 bun run --cwd packages/browser-agent server
 ```
 
-برای دسترسی شبکه محلی، فقط در شبکه مورد اعتماد HOST را روی IP مورد نظر تنظیم کنید و فایروال را محدود نگه دارید. برای دسترسی اینترنتی، TLS/WSS و پراکسی امن الزامی است؛ سرور را مستقیم و بدون TLS منتشر نکنید.
+برای اجرای پنل OpenCode Web، در ترمینال دیگر:
 
-## داشبورد وب\n\nپس از اجرای OpenCode Web، مسیر `/browser-agent` را باز کنید. نشانی sidecar و توکن مدیریت را وارد کنید. مقدار `BROWSER_AGENT_CORS_ORIGIN` باید دقیقاً با origin داشبورد (شامل پورت) برابر باشد. توکن فقط در فرم همان نشست وارد شود و در کد یا مخزن ذخیره نشود.\n\n## پنل وب و CORS
+```powershell
+bun run dev:web
+```
 
-پنل داخل OpenCode با مسیر `/browser-agent` قابل دسترسی است. برای اتصال پنل به سرویس مستقل، مقدار `BROWSER_AGENT_ALLOWED_ORIGIN` را دقیقاً برابر Origin پنل قرار دهید (شامل پروتکل و پورت). بدون مقداردهی این متغیر، درخواست‌های cross-origin مرورگر رد می‌شوند. درخواست‌های بدون Origin (مانند عامل‌های بومی) همچنان قابل استفاده‌اند.
+سپس مسیر `/browser-agent` را باز کنید. نشانی سرویس و توکن مدیریت را وارد کنید. مقدار Origin باید دقیقاً با نشانی پنل، شامل پروتکل و پورت، برابر باشد. متغیر قدیمی `BROWSER_AGENT_CORS_ORIGIN` نیز همچنان پشتیبانی می‌شود.
+
+سرویس به‌صورت پیش‌فرض فقط روی localhost گوش می‌دهد. برای دسترسی از شبکه، TLS/WSS، فایروال محدود و تنظیم دقیق Origin الزامی است؛ سرویس را مستقیم و بدون TLS روی اینترنت منتشر نکنید.
 
 ## جفت‌سازی دستگاه
 
-در ترمینال دیگر:
+از داشبورد «ساخت کد جفت‌سازی» را بزنید. کد تصادفی پنج‌دقیقه‌ای و یک‌بارمصرف است. عامل با همین کد جفت می‌شود؛ توکن مدیریت داخل اپ اندروید ذخیره نمی‌شود. توکن دستگاه در اپ اندروید با Android Keystore رمزگذاری می‌شود.
+
+برای عامل ویندوز، از دستورالعمل زیر استفاده کنید:
 
 ```powershell
 $headers = @{ Authorization = "Bearer $env:BROWSER_AGENT_ADMIN_TOKEN" }
 $pair = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8787/api/pair -Headers $headers
 $pair.code
-```
-
-کد پنج‌دقیقه‌ای را برای یک بار استفاده به عامل بدهید. مسیر redeem فقط به کد تصادفی یک‌بارمصرف نیاز دارد؛ توکن دستگاه فقط یک بار در پاسخ نمایش داده می‌شود:
-
-```powershell
-$body = @{ code = "PAIR_CODE"; name = "Windows"; platform = "windows" } | ConvertTo-Json
-$device = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8787/api/pair/redeem -Headers $headers -ContentType "application/json" -Body $body
+$body = @{ code = $pair.code; name = "Windows"; platform = "windows" } | ConvertTo-Json
+$device = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8787/api/pair/redeem -ContentType "application/json" -Body $body
 $env:BROWSER_AGENT_URL = "http://127.0.0.1:8787"
 $env:BROWSER_AGENT_DEVICE_TOKEN = $device.deviceToken
 bun run --cwd packages/browser-agent windows
 ```
 
-## ساخت وظیفه
+## قابلیت‌ها
 
-API با Bearer admin token محافظت می‌شود. نمونه بدنه:
+- داشبورد: فهرست دستگاه‌ها، صف وظایف، ساخت pairing code، ایجاد وظیفه، تأیید و لغو.
+- ویندوز: `goto`, `click`, `fill`, `scroll`, `text`, `screenshot`.
+- اندروید: `goto`, `click`, `fill`, `scroll`, `text`. اسکرین‌شات در عامل اندروید فعلاً پشتیبانی نمی‌شود.
+- گام‌های دارای `requiresApproval: true` تا تأیید کاربر در داشبورد متوقف می‌مانند.
+- عامل اندروید فقط مرورگر داخلی خودش را کنترل می‌کند و به کوکی‌های Chrome یا برنامه‌های دیگر دسترسی ندارد.
 
-```json
-{
-  "deviceId": "DEVICE_ID",
-  "goal": "عنوان کار",
-  "steps": [
-    { "type": "goto", "url": "https://example.org" },
-    { "type": "text" }
-  ]
-}
+## ساخت اپ اندروید
+
+پوشه `apps/android-browser-agent` را با Android Studio باز کنید. نیازمندی‌ها: JDK 17، Android SDK 35 و Gradle 8.11.1. برای ساخت APK:
+
+```bash
+gradle :app:assembleDebug
 ```
 
-در حال حاضر endpointهای مدیریتی عبارت‌اند از:
+اپ به HTTPS/WSS نیاز دارد. مجوز Accessibility در این نسخه برای گسترش بعدی در نظر گرفته شده و عامل از طریق WebView اختصاصی خود کار می‌کند.
 
-- `POST /api/pair` و `POST /api/pair/redeem`
+## API
+
+- `POST /api/pair` — ساخت کد جفت‌سازی (نیازمند Bearer admin token)
+- `POST /api/pair/redeem` — مصرف کد یک‌بارمصرف و دریافت توکن دستگاه
 - `GET /api/devices`
 - `GET|POST /api/tasks`
 - `GET /api/tasks/:id`
 - `GET /api/tasks/:id/events`
 - `POST /api/tasks/:id/approve`
 - `POST /api/tasks/:id/cancel`
+- `/ws` — اتصال WebSocket عامل
 
-## عملیات مرورگر مجاز در MVP
+## ملاحظات امنیتی
 
-`goto`, `click`, `fill`, `scroll`, `text`, `screenshot`.
-
-دسترسی به localhost و IPهای خصوصی در عامل ویندوز به‌صورت پیش‌فرض مسدود است. مرورگر با پنجره قابل مشاهده و پروفایل موقت اختصاصی اجرا می‌شود؛ کوکی‌های مرورگر اصلی کاربر خوانده نمی‌شوند. پرداخت، ارسال نهایی و عملیات حساس باید با گام دارای `requiresApproval: true` مشخص شوند.
-
-## عامل اندروید\n\nپروژه آزمایشی در `apps/android-browser-agent` قرار دارد. راهنمای ساخت در `apps/android-browser-agent/README.fa.md` است. در این نسخه، مسیرهای HTTPS و استخراج متن صفحه پشتیبانی می‌شوند؛ کلیک و ورود داده هنوز فعال نیست.\n\n## محدودیت‌های نسخه فعلی
-
-- سرویس مرکزی مستقل از HTTP API فعلی OpenCode اجرا می‌شود؛ ادغام مستقیم routeها و داشبورد موجود هنوز انجام نشده است.
-- این پیاده‌سازی MVP آزمایشی است و پیش از استفاده روی اینترنت باید TLS، rate limiting، ابطال/چرخش توکن، سیاست دقیق شبکه و تست امنیتی تکمیل شود.
 - توکن ادمین را در مخزن یا گزارش‌ها قرار ندهید.
+- کد pairing کوتاه‌عمر، تصادفی و یک‌بارمصرف است.
+- عامل اندروید navigation به میزبان‌های محلی و IPهای خصوصی را مسدود می‌کند؛ این محافظت جایگزین ممیزی کامل شبکه و بررسی DNS rebinding نیست.
+- برای انتشار عمومی، TLS/WSS، rate limiting، ابطال/چرخش توکن و تست امنیتی مستقل لازم است.
