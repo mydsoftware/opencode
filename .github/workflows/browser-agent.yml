@@ -7,12 +7,12 @@ on:
       - "packages/browser-agent/**"
       - "packages/app/src/browser-agent/**"
       - "packages/app/src/shell/routes/routes.tsx"
-      - "packages/app/src/browser-agent/**"
-      - "packages/app/src/shell/routes/routes.tsx"
       - ".github/workflows/browser-agent.yml"
   pull_request:
     paths:
       - "packages/browser-agent/**"
+      - "packages/app/src/browser-agent/**"
+      - "packages/app/src/shell/routes/routes.tsx"
       - ".github/workflows/browser-agent.yml"
 
 permissions:
@@ -31,6 +31,4 @@ jobs:
       - name: Test browser-agent store and task lifecycle
         run: bun run --cwd packages/browser-agent test
       - name: Typecheck OpenCode dashboard
-        run: bun run --cwd packages/app typecheck
-      - name: Typecheck OpenCode web app
         run: bun run --cwd packages/app typecheck
