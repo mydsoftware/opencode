@@ -146,7 +146,8 @@ class BrowserAgentService : Service() {
                     gate.await()
                     approvals.remove(id)
                 }
-                when (step.optString("type")) {
+                val stepType = step.optString("type")
+                when (stepType) {
                     "goto" -> {
                         val url = step.getString("url")
                         require(BrowserRuntime.safeUrl(url)) { "Android blocked a local, private, or unsupported URL" }
