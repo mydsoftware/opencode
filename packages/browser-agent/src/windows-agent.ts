@@ -1,0 +1,86 @@
+import { chromium, type BrowserContext, type Page } from "playwright"
+
+const serverUrl = process.env.BROWSER_AGENT_URL
+const deviceToken = process.env.BROWSER_AGENT_DEVICE_TOKEN
+const deviceName = process.env.BROWSER_AGENT_NAME ?? "Windows Browser"
+if (!serverUrl || !deviceToken) throw new Error("Set BROWSER_AGENT_URL and BROWSER_AGENT_DEVICE_TOKEN.")
+const wsUrl = new URL("/ws", serverUrl)
+wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:"
+const socket = new WebSocket(wsUrl)
+let context: BrowserContext | undefined
+let page: Page | undefined
+let activeTask: string | undefined
+let cancelled = false
+
+const send = (packet: unknown) => {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet))
+}
+const safeUrl = (raw: string) => {
+  const url = new URL(raw)
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("Only HTTP and HTTPS URLs are allowed.")
+  const host = url.hostname.toLowerCase()
+  if (host === "localhost" || host.endsWith(".localhost") || host === "::1" ||
+    /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
+    throw new Error("Access to local and private network addresses is blocked by default.")
+  }
+  return url.href
+}
+const ensureBrowser = async () => {
+  if (context && page && !page.isClosed()) return
+  const browser = await chromium.launch({ headless: false })
+  context = await browser.newContext()
+  page = await context.newPage()
+}
+const runTask = async (task: any) => {
+  if (activeTask) return
+  activeTask = task.id
+  cancelled = false
+  send({ type: "task.started", taskId: task.id })
+  try {
+    await ensureBrowser()
+    const output: unknown[] = []
+    for (let index = 0; index < task.steps.length; index++) {
+      if (cancelled) throw new Error("Task cancelled")
+      const step = task.steps[index]
+      if (step.requiresApproval === true && !task.approved) {
+        send({ type: "task.awaiting_approval", taskId: task.id })
+        await new Promise<void>((resolve, reject) => {
+          const timer = setInterval(() => {
+            if (cancelled) { clearInterval(timer); reject(new Error("Task cancelled")) }
+            if (approvedTasks.delete(task.id)) { clearInterval(timer); resolve() }
+          }, 300)
+        })
+      }
+      const current = page!
+      if (step.type === "goto") await current.goto(safeUrl(step.url), { waitUntil: "domcontentloaded", timeout: 30000 })
+      else if (step.type === "click") await current.locator(step.selector).first().click({ timeout: 10000 })
+      else if (step.type === "fill") await current.locator(step.selector).first().fill(step.value, { timeout: 10000 })
+      else if (step.type === "scroll") await current.mouse.wheel(step.x ?? 0, step.y ?? 500)
+      else if (step.type === "text") output.push(step.selector
+        ? await current.locator(step.selector).first().innerText({ timeout: 10000 })
+        : await current.locator("body").innerText({ timeout: 10000 }))
+      else if (step.type === "screenshot") output.push((await current.screenshot({ type: "png" })).toString("base64"))
+      send({ type: "task.progress", taskId: task.id, currentStep: index + 1 })
+    }
+    send({ type: "task.succeeded", taskId: task.id, result: output })
+  } catch (error) {
+    send({ type: "task.failed", taskId: task.id, error: error instanceof Error ? error.message : String(error) })
+  } finally {
+    activeTask = undefined
+  }
+}
+const approvedTasks = new Set<string>()
+
+socket.addEventListener("open", () => send({ type: "agent.auth", token: deviceToken, name: deviceName }))
+socket.addEventListener("message", event => {
+  let packet: any
+  try { packet = JSON.parse(String(event.data)) } catch { return }
+  if (packet.type === "task.offer") void runTask(packet.task)
+  if (packet.type === "task.approved" && typeof packet.taskId === "string") approvedTasks.add(packet.taskId)
+  if (packet.type === "task.cancel" && packet.taskId === activeTask) cancelled = true
+})
+socket.addEventListener("close", () => {
+  console.error("Browser Agent connection closed. Restart the process to reconnect.")
+})
+console.log(`Connecting Windows browser agent: ${deviceName}`)
