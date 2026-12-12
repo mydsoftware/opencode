@@ -39,8 +39,11 @@ object BrowserRuntime {
     }.getOrDefault(false)
 
     fun safeResourceUrl(raw: String): Boolean = runCatching {
-        val scheme = URI(raw).scheme?.lowercase()
-        scheme != "http" && scheme != "https" || safeUrl(raw)
+        when (URI(raw).scheme?.lowercase()) {
+            "https" -> safeUrl(raw)
+            "data", "about" -> true
+            else -> false
+        }
     }.getOrDefault(false)
 
     suspend fun navigate(url: String) {
