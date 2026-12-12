@@ -1,0 +1,15 @@
+{
+  "name": "@opencode/browser-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "server": "bun run src/server.ts",
+    "windows": "bun run src/windows-agent.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "hono": "catalog:",
+    "playwright": "1.60.0"
+  }
+}
