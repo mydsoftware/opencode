@@ -7,14 +7,44 @@ const deviceName = process.env.BROWSER_AGENT_NAME ?? "Windows Browser"
 if (!serverUrl || !deviceToken) throw new Error("Set BROWSER_AGENT_URL and BROWSER_AGENT_DEVICE_TOKEN.")
 const wsUrl = new URL("/ws", serverUrl)
 wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:"
-const socket = new WebSocket(wsUrl)
+let socket: WebSocket | undefined
+let reconnectDelay = 1000
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+let stopped = false
 let context: BrowserContext | undefined
 let page: Page | undefined
 let activeTask: string | undefined
 let cancelled = false
 
 const send = (packet: unknown) => {
-  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet))
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet))
+}
+const connect = () => {
+  if (stopped || (socket && [WebSocket.CONNECTING, WebSocket.OPEN].includes(socket.readyState))) return
+  socket = new WebSocket(wsUrl)
+  const current = socket
+  current.addEventListener("open", () => {
+    reconnectDelay = 1000
+    send({ type: "agent.auth", token: deviceToken, name: deviceName })
+  })
+  current.addEventListener("message", event => {
+    let packet: any
+    try { packet = JSON.parse(String(event.data)) } catch { return }
+    if (packet.type === "task.offer") void runTask(packet.task)
+    if (packet.type === "task.approved" && typeof packet.taskId === "string") approvedTasks.add(packet.taskId)
+    if (packet.type === "task.cancel" && packet.taskId === activeTask) cancelled = true
+  })
+  current.addEventListener("close", scheduleReconnect, { once: true })
+  current.addEventListener("error", () => current.close(), { once: true })
+}
+const scheduleReconnect = () => {
+  if (stopped || reconnectTimer) return
+  console.error(`Browser Agent disconnected; reconnecting in ${reconnectDelay}ms.`)
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = undefined
+    connect()
+  }, reconnectDelay)
+  reconnectDelay = Math.min(reconnectDelay * 2, 30000)
 }
 const privateAddress = (address: string) => {
   const value = address.toLowerCase()
@@ -89,15 +119,20 @@ const runTask = async (task: any) => {
 }
 const approvedTasks = new Set<string>()
 
-socket.addEventListener("open", () => send({ type: "agent.auth", token: deviceToken, name: deviceName }))
-socket.addEventListener("message", event => {
-  let packet: any
-  try { packet = JSON.parse(String(event.data)) } catch { return }
-  if (packet.type === "task.offer") void runTask(packet.task)
-  if (packet.type === "task.approved" && typeof packet.taskId === "string") approvedTasks.add(packet.taskId)
-  if (packet.type === "task.cancel" && packet.taskId === activeTask) cancelled = true
-})
-socket.addEventListener("close", () => {
-  console.error("Browser Agent connection closed. Restart the process to reconnect.")
-})
+connect()
 console.log(`Connecting Windows browser agent: ${deviceName}`)
+
+process.on("SIGINT", () => {
+  stopped = true
+  if (reconnectTimer) clearTimeout(reconnectTimer)
+  void context?.close()
+  socket?.close(1000, "agent stopped")
+  process.exit(0)
+})
+process.on("SIGTERM", () => {
+  stopped = true
+  if (reconnectTimer) clearTimeout(reconnectTimer)
+  void context?.close()
+  socket?.close(1000, "agent stopped")
+  process.exit(0)
+})
