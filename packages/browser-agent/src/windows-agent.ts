@@ -29,7 +29,7 @@ const connect = () => {
   const current = socket
   current.addEventListener("open", () => {
     reconnectDelay = 1000
-    send({ type: "agent.auth", token: deviceToken, name: deviceName })
+    current.send(JSON.stringify({ type: "agent.auth", token: deviceToken, name: deviceName }))
   })
   current.addEventListener("message", event => {
     let packet: any
