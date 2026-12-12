@@ -2,6 +2,8 @@ package com.opencode.browseragent
 
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.net.InetAddress
+import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -15,7 +17,16 @@ object BrowserRuntime {
     fun attach(webView: WebView) { view = webView }
 
     suspend fun navigate(url: String) {
-        require(url.startsWith("https://") || url.startsWith("http://")) { "Only HTTP(S) URLs are allowed" }
+        val uri = URI(url)
+        require(uri.scheme == "https" && !uri.host.isNullOrBlank()) { "Only HTTPS navigation is allowed" }
+        val host = uri.host.lowercase()
+        require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") && !host.endsWith(".internal")) {
+            "Private network hosts are not allowed"
+        }
+        val addresses = withContext(Dispatchers.IO) { InetAddress.getAllByName(host).toList() }
+        require(addresses.isNotEmpty() && addresses.none {
+            it.isAnyLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress || it.isSiteLocalAddress || it.isMulticastAddress
+        }) { "Private or local network addresses are not allowed" }
         withTimeout(30_000) {
             withContext(Dispatchers.Main) {
                 val browser = view ?: error("Browser view is not ready")
