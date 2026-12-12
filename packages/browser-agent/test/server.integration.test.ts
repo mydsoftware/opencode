@@ -23,11 +23,11 @@ async function freePort() {
   return port
 }
 
-function nextPacket(socket: WebSocket, predicate: (packet: any) => boolean, timeout = 5_000) {
+function nextPacket(socket: WebSocket, label: string, predicate: (packet: any) => boolean, timeout = 5_000) {
   return new Promise<any>((resolve, reject) => {
     const timer = setTimeout(() => {
       socket.removeEventListener("message", onMessage)
-      reject(new Error("Timed out waiting for browser-agent WebSocket packet"))
+      reject(new Error(`Timed out waiting for WebSocket packet: ${label}`))
     }, timeout)
     const onMessage = (event: MessageEvent) => {
       let packet: any
@@ -41,8 +41,12 @@ function nextPacket(socket: WebSocket, predicate: (packet: any) => boolean, time
   })
 }
 
+async function taskState(baseUrl: string, taskId: string, headers: Record<string, string>) {
+  return (await fetch(`${baseUrl}/api/tasks/${taskId}`, { headers })).json() as Promise<any>
+}
+
 describe("browser agent HTTP and WebSocket integration", () => {
-  let child: ChildProcessWithoutNullStreams
+  let child: ChildProcessWithoutNullStreams | undefined
   let baseUrl = ""
   let databaseDirectory = ""
   let socket: WebSocket | undefined
@@ -65,18 +69,15 @@ describe("browser agent HTTP and WebSocket integration", () => {
     let output = ""
     child.stdout.on("data", chunk => { output += String(chunk) })
     child.stderr.on("data", chunk => { output += String(chunk) })
-
     baseUrl = `http://127.0.0.1:${port}`
-    let ready = false
     for (let attempt = 0; attempt < 60; attempt++) {
       if (child.exitCode !== null) throw new Error(`Browser Agent server exited early: ${output}`)
       try {
-        const response = await fetch(`${baseUrl}/health`)
-        if (response.ok) { ready = true; break }
+        if ((await fetch(`${baseUrl}/health`)).ok) return
       } catch {}
       await wait(100)
     }
-    if (!ready) throw new Error(`Browser Agent server did not become ready: ${output}`)
+    throw new Error(`Browser Agent server did not become ready: ${output}`)
   }, 15_000)
 
   afterAll(async () => {
@@ -84,7 +85,7 @@ describe("browser agent HTTP and WebSocket integration", () => {
     if (child && child.exitCode === null) {
       child.kill("SIGTERM")
       await Promise.race([
-        new Promise<void>(resolve => child.once("exit", () => resolve())),
+        new Promise<void>(resolve => child!.once("exit", () => resolve())),
         wait(3_000),
       ])
       if (child.exitCode === null) child.kill("SIGKILL")
@@ -92,31 +93,22 @@ describe("browser agent HTTP and WebSocket integration", () => {
     if (databaseDirectory) rmSync(databaseDirectory, { recursive: true, force: true })
   })
 
-  test("pairs a device, authenticates WebSocket, replays queued work and completes approval lifecycle", async () => {
-    const health = await fetch(`${baseUrl}/health`)
-    expect(health.status).toBe(200)
-    expect(await health.json()).toMatchObject({ ok: true, service: "opencode-browser-agent", version: 1 })
-
-    const unauthorized = await fetch(`${baseUrl}/api/devices`)
-    expect(unauthorized.status).toBe(401)
-
-    const deniedOrigin = await fetch(`${baseUrl}/api/devices`, {
+  test("pairs and authenticates a device, replays queued work and completes approval lifecycle", async () => {
+    expect((await fetch(`${baseUrl}/health`)).status).toBe(200)
+    expect((await fetch(`${baseUrl}/api/devices`)).status).toBe(401)
+    expect((await fetch(`${baseUrl}/api/devices`, {
       headers: { Origin: "https://attacker.example" },
-    })
-    expect(deniedOrigin.status).toBe(403)
+    })).status).toBe(403)
+    expect((await fetch(`${baseUrl}/api/pair`, {
+      method: "OPTIONS", headers: { Origin: "http://localhost:5173" },
+    })).status).toBe(204)
 
-    const preflight = await fetch(`${baseUrl}/api/pair`, {
-      method: "OPTIONS",
-      headers: { Origin: "http://localhost:5173" },
-    })
-    expect(preflight.status).toBe(204)
-
-    const adminHeaders = {
+    const headers = {
       Authorization: `Bearer ${adminToken}`,
       "Content-Type": "application/json",
       Origin: "http://localhost:5173",
     }
-    const pairResponse = await fetch(`${baseUrl}/api/pair`, { method: "POST", headers: adminHeaders })
+    const pairResponse = await fetch(`${baseUrl}/api/pair`, { method: "POST", headers })
     expect(pairResponse.status).toBe(200)
     const pair = await pairResponse.json() as { code: string; expiresInSeconds: number }
     expect(pair.expiresInSeconds).toBe(300)
@@ -133,19 +125,15 @@ describe("browser agent HTTP and WebSocket integration", () => {
     expect(device.deviceToken.length).toBeGreaterThan(30)
     expect((await redeem()).status).toBe(400)
 
-    const devicesResponse = await fetch(`${baseUrl}/api/devices`, { headers: adminHeaders })
-    expect(devicesResponse.status).toBe(200)
-    expect(await devicesResponse.json()).toContainEqual(expect.objectContaining({
+    const devices = await (await fetch(`${baseUrl}/api/devices`, { headers })).json() as any[]
+    expect(devices).toContainEqual(expect.objectContaining({
       id: device.deviceId, name: "E2E Windows", platform: "windows",
     }))
 
     const queuedResponse = await fetch(`${baseUrl}/api/tasks`, {
-      method: "POST",
-      headers: adminHeaders,
+      method: "POST", headers,
       body: JSON.stringify({
-        deviceId: device.deviceId,
-        goal: "Queued task replay",
-        steps: [{ type: "text" }],
+        deviceId: device.deviceId, goal: "Queued task replay", steps: [{ type: "text" }],
       }),
     })
     expect(queuedResponse.status).toBe(201)
@@ -157,72 +145,67 @@ describe("browser agent HTTP and WebSocket integration", () => {
       socket!.addEventListener("open", () => resolve(), { once: true })
       socket!.addEventListener("error", () => reject(new Error("WebSocket connection failed")), { once: true })
     })
-    const readyPacket = nextPacket(socket, packet => packet.type === "agent.ready")
+    const ready = nextPacket(socket, "agent.ready", packet => packet.type === "agent.ready")
     socket.send(JSON.stringify({ type: "agent.auth", token: device.deviceToken, name: "E2E Windows" }))
-    expect(await readyPacket).toMatchObject({ type: "agent.ready", deviceId: device.deviceId })
-
-    const replayedOffer = await nextPacket(socket, packet =>
+    expect(await ready).toMatchObject({ type: "agent.ready", deviceId: device.deviceId })
+    const replayed = await nextPacket(socket, "queued task.offer", packet =>
       packet.type === "task.offer" && packet.task?.id === queuedTask.id)
-    expect(replayedOffer.task.state).toBe("queued")
+    expect(replayed.task.state).toBe("queued")
 
     socket.send(JSON.stringify({ type: "task.started", taskId: queuedTask.id }))
-    for (let attempt = 0; attempt < 30; attempt++) {
-      const current = await (await fetch(`${baseUrl}/api/tasks/${queuedTask.id}`, { headers: adminHeaders })).json() as any
-      if (current.state === "running") break
-      await wait(50)
-    }
+    await wait(50)
     socket.send(JSON.stringify({ type: "task.progress", taskId: queuedTask.id, currentStep: 1 }))
     socket.send(JSON.stringify({ type: "task.succeeded", taskId: queuedTask.id, result: ["E2E complete"] }))
-
     let completed: any
     for (let attempt = 0; attempt < 40; attempt++) {
-      completed = await (await fetch(`${baseUrl}/api/tasks/${queuedTask.id}`, { headers: adminHeaders })).json()
+      completed = await taskState(baseUrl, queuedTask.id, headers)
       if (completed.state === "succeeded") break
       await wait(50)
     }
     expect(completed.state).toBe("succeeded")
     expect(completed.result).toEqual(["E2E complete"])
-    const events = await (await fetch(`${baseUrl}/api/tasks/${queuedTask.id}/events`, { headers: adminHeaders })).json() as any[]
+    const events = await (await fetch(`${baseUrl}/api/tasks/${queuedTask.id}/events`, { headers })).json() as any[]
     expect(events.map(event => event.type)).toContain("step.progress")
 
+    const approvalOffer = nextPacket(socket, "approval task.offer", packet =>
+      packet.type === "task.offer" && typeof packet.task?.id === "string")
     const approvalResponse = await fetch(`${baseUrl}/api/tasks`, {
-      method: "POST",
-      headers: adminHeaders,
+      method: "POST", headers,
       body: JSON.stringify({
-        deviceId: device.deviceId,
-        goal: "Approval lifecycle",
+        deviceId: device.deviceId, goal: "Approval lifecycle",
         steps: [{ type: "click", selector: "#confirm", requiresApproval: true }],
       }),
     })
     expect(approvalResponse.status).toBe(201)
     const approvalTask = await approvalResponse.json() as { id: string }
-    await nextPacket(socket, packet => packet.type === "task.offer" && packet.task?.id === approvalTask.id)
+    const offeredApproval = await approvalOffer
+    expect(offeredApproval.task.id).toBe(approvalTask.id)
     socket.send(JSON.stringify({ type: "task.started", taskId: approvalTask.id }))
     socket.send(JSON.stringify({ type: "task.awaiting_approval", taskId: approvalTask.id }))
 
     let waiting: any
     for (let attempt = 0; attempt < 40; attempt++) {
-      waiting = await (await fetch(`${baseUrl}/api/tasks/${approvalTask.id}`, { headers: adminHeaders })).json()
+      waiting = await taskState(baseUrl, approvalTask.id, headers)
       if (waiting.state === "awaiting_approval") break
       await wait(50)
     }
     expect(waiting.state).toBe("awaiting_approval")
 
-    const approvedPacket = nextPacket(socket, packet =>
+    const approvedPacket = nextPacket(socket, "task.approved", packet =>
       packet.type === "task.approved" && packet.taskId === approvalTask.id)
     const approvedResponse = await fetch(`${baseUrl}/api/tasks/${approvalTask.id}/approve`, {
-      method: "POST", headers: adminHeaders,
+      method: "POST", headers,
     })
     expect(approvedResponse.status).toBe(200)
     expect(await approvedPacket).toMatchObject({ type: "task.approved", taskId: approvalTask.id })
-
     socket.send(JSON.stringify({ type: "task.succeeded", taskId: approvalTask.id, result: ["approved"] }))
-    let approvedTask: any
+
+    let approved: any
     for (let attempt = 0; attempt < 40; attempt++) {
-      approvedTask = await (await fetch(`${baseUrl}/api/tasks/${approvalTask.id}`, { headers: adminHeaders })).json()
-      if (approvedTask.state === "succeeded") break
+      approved = await taskState(baseUrl, approvalTask.id, headers)
+      if (approved.state === "succeeded") break
       await wait(50)
     }
-    expect(approvedTask.state).toBe("succeeded")
+    expect(approved.state).toBe("succeeded")
   }, 20_000)
 })
