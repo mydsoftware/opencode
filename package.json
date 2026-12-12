@@ -31,7 +31,10 @@
     "prepare": "husky",
     "random": "echo 'Random script'",
     "sso": "aws sso login --sso-session=opencode --no-browser",
-    "test": "echo 'do not run tests from root' && exit 1"
+    "test": "echo 'do not run tests from root' && exit 1",
+    "dev:web:server": "bun run --cwd packages/cli src/index.ts serve --hostname 127.0.0.1 --port 4096",
+    "build:web": "bun run --cwd packages/app build",
+    "preview:web": "bun run --cwd packages/app serve"
   },
   "workspaces": {
     "packages": [
