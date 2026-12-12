@@ -5,6 +5,8 @@ on:
     branches: [feature/personal-agent]
     paths:
       - "packages/browser-agent/**"
+      - "packages/app/src/browser-agent/**"
+      - "packages/app/src/shell/routes/routes.tsx"
       - ".github/workflows/browser-agent.yml"
   pull_request:
     paths:
@@ -26,3 +28,5 @@ jobs:
         run: bun install --no-save
       - name: Test browser-agent store and task lifecycle
         run: bun run --cwd packages/browser-agent test
+      - name: Typecheck OpenCode web app
+        run: bun run --cwd packages/app typecheck
