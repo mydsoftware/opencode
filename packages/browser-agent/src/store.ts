@@ -89,7 +89,7 @@ export class Store {
     this.event(task.id, "task.created", { goal: task.goal })
   }
 
-  queuedTasks(deviceId: string): BrowserTask[] {\n    const ids = this.db.query("SELECT id FROM tasks WHERE device_id = ? AND state = ? ORDER BY created_at").all(deviceId, "queued") as Array<{ id: string }>\n    return ids.map(({ id }) => this.getTask(id)).filter((task): task is BrowserTask => task !== null)\n  }\n\n  queuedTasks(deviceId: string): BrowserTask[] {
+  queuedTasks(deviceId: string): BrowserTask[] {
     const ids = this.db.query("SELECT id FROM tasks WHERE device_id = ? AND state = ? ORDER BY created_at").all(deviceId, "queued") as Array<{ id: string }>
     return ids.map(({ id }) => this.getTask(id)).filter((task): task is BrowserTask => task !== null)
   }
