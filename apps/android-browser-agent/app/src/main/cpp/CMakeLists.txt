@@ -17,9 +17,8 @@ set(GGML_CPU_KLEIDIAI ON CACHE BOOL "" FORCE)
 
 FetchContent_Declare(
     llama_cpp
-    GIT_REPOSITORY https://github.com/ggml-org/llama.cpp.git
-    GIT_TAG d9ff34d6f8979c4654180252287d425a8701cd65
-    GIT_SHALLOW FALSE
+    URL https://github.com/ggml-org/llama.cpp/archive/d9ff34d6f8979c4654180252287d425a8701cd65.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 FetchContent_MakeAvailable(llama_cpp)
 
