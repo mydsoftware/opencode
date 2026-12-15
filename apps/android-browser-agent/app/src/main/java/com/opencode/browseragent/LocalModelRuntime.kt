@@ -81,7 +81,7 @@ object LocalModelManager {
                     output.flush()
                 }
             }
-            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             require(actualHash.equals(EXPECTED_SHA256, ignoreCase = true)) {
                 "سلامت فایل مدل تأیید نشد؛ فایل ناقص یا تغییر یافته است."
             }
