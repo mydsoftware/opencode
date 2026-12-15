@@ -99,6 +99,8 @@ class MainActivity : Activity() {
             }
         }
         val onlineViews = listOf(endpoint, apiKey, model, save)
+        val initialOnline = provider.selectedItem.toString() == "online"
+        onlineViews.forEach { it.visibility = if (initialOnline) View.VISIBLE else View.GONE }
         provider.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val online = parent?.getItemAtPosition(position)?.toString() == "online"
