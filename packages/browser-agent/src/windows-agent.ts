@@ -115,7 +115,10 @@ const execute = async (steps: Step[]) => {
     } else if (step.type === "fill") {
       const accepted = (await rl.question(`اجازه ورود متن در «${step.selector}» داده می‌شود؟ (y/N): `)).trim().toLowerCase()
       if (accepted !== "y") throw new Error("User declined form input.")
-      await current.locator(step.selector).first().fill(step.value, { timeout: 10_000 })
+      const target = current.locator(step.selector).first()
+      const inputType = await target.getAttribute("type").catch(() => null)
+      if (inputType?.toLowerCase() === "password") throw new Error("Password fields are blocked.")
+      await target.fill(step.value, { timeout: 10_000 })
     } else if (step.type === "scroll") await current.mouse.wheel(step.x ?? 0, step.y ?? 500)
     else if (step.type === "text") output.push(step.selector
       ? await current.locator(step.selector).first().innerText({ timeout: 10_000 })
