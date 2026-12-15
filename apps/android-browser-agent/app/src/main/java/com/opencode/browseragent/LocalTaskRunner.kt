@@ -10,12 +10,15 @@ object LocalTaskRunner {
         confirm: suspend (String) -> Boolean,
         report: (String) -> Unit
     ) {
-        require(goal.isNotBlank()) { "Enter a task first." }
+        require(goal.isNotBlank()) { "ابتدا دستور موردنظر را وارد کن." }
+        report("در حال خواندن محتوای صفحه...")
         val pageText = runCatching {
             BrowserRuntime.evaluate("document.body ? document.body.innerText : ''") as? String ?: ""
         }.getOrDefault("")
+        report("در حال تحلیل دستور با مدل هوش مصنوعی؛ در اجرای اول ممکن است بارگذاری مدل زمان ببرد...")
         val steps = provider.plan(goal, pageText)
-        require(steps.length() in 1..30) { "The model returned no safe actions or too many actions. Review the goal and try again." }
+        require(steps.length() in 1..30) { "مدل هیچ اقدام مجاز و قابل اجرایی پیشنهاد نکرد. دستور را دقیق‌تر بنویس." }
+        report("پاسخ مدل دریافت شد؛ در حال اجرای مراحل...")
         for (index in 0 until steps.length()) {
             val step = steps.getJSONObject(index)
             when (step.getString("type")) {
@@ -47,7 +50,7 @@ object LocalTaskRunner {
                     val y = step.optInt("y", 500)
                     checked("(() => { window.scrollBy($x,$y); return JSON.stringify({ok:true}) })()")
                 }
-                else -> error("Unsupported action returned by model.")
+                else -> error("مدل یک عملیات پشتیبانی‌نشده برگرداند.")
             }
             report("مرحله ${index + 1} از ${steps.length()} انجام شد.")
         }

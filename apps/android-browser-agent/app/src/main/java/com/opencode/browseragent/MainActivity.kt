@@ -3,6 +3,7 @@ package com.opencode.browseragent
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -17,6 +18,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -60,9 +62,9 @@ class MainActivity : Activity() {
         }
         status = TextView(this).apply {
             text = if (LocalModelManager.isInstalled(this@MainActivity)) {
-                "مدل محلی روی گوشی نصب است؛ می‌توانی بدون اینترنت از آن استفاده کنی."
+                "مدل GGUF انتخاب‌شده آماده است؛ اجرای هوش مصنوعی روی گوشی انجام می‌شود."
             } else {
-                "برای هوش مصنوعی کاملاً محلی، ابتدا مدل را یک‌بار دانلود کن."
+                "فایل مدل GGUF خودت را از حافظه گوشی انتخاب کن."
             }
         }
         provider = Spinner(this).apply {
@@ -109,28 +111,15 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
-        val downloadModel = Button(this).apply {
-            text = "دانلود مدل محلی Qwen3 (حدود 614 مگابایت)"
-        }
-        downloadModel.setOnClickListener {
-            provider.setSelection(1)
-            downloadModel.isEnabled = false
-            status.text = "در حال اتصال و دانلود مدل؛ برنامه را نبند..."
-            scope.launch {
-                try {
-                    LocalModelManager.download(this@MainActivity) { downloaded, total ->
-                        val percent = if (total > 0) (downloaded * 100 / total).toInt() else 0
-                        status.post {
-                            status.text = "دریافت مدل محلی: $percent٪ (${downloaded / (1024 * 1024)} مگابایت)"
-                        }
-                    }
-                    status.text = "مدل محلی دانلود و سلامت آن تأیید شد. اکنون می‌توانی آفلاین کار کنی."
-                    downloadModel.text = "مدل محلی نصب است"
-                } catch (error: Throwable) {
-                    status.text = "دانلود مدل ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
-                } finally {
-                    downloadModel.isEnabled = true
+        val chooseModel = Button(this).apply {
+            text = if (LocalModelManager.isInstalled(this@MainActivity)) "تغییر فایل مدل GGUF" else "انتخاب مدل GGUF از گوشی"
+            setOnClickListener {
+                provider.setSelection(1)
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
                 }
+                startActivityForResult(intent, REQUEST_GGUF_MODEL)
             }
         }
 
@@ -151,6 +140,7 @@ class MainActivity : Activity() {
         }
         goal = EditText(this).apply { hint = "مثلاً: عنوان صفحه را بخوان و خلاصه کن" }
         val run = Button(this).apply {
+            val runButton = this
             text = "اجرای وظیفه روی همین گوشی"
             setOnClickListener {
                 val selectedProvider = provider.selectedItem.toString()
@@ -166,11 +156,13 @@ class MainActivity : Activity() {
                     .putString("apiKey", config.apiKey)
                     .putString("model", config.model)
                     .apply()
-                isEnabled = false
+                runButton.isEnabled = false
+                runButton.text = "در حال اجرا..."
+                status.text = "در حال آماده‌سازی اجرای دستور..."
                 scope.launch {
                     try {
                         if (config.provider == "local" && !LocalModelManager.isInstalled(this@MainActivity)) {
-                            status.text = "ابتدا مدل محلی را دانلود کن؛ بعد از آن برای اجرای هوش مصنوعی اینترنت لازم نیست."
+                            status.text = "ابتدا فایل GGUF خودت را انتخاب کن."
                             return@launch
                         }
                         if (config.provider == "online" &&
@@ -188,7 +180,8 @@ class MainActivity : Activity() {
                     } catch (error: Throwable) {
                         status.text = "خطا: ${error.message ?: "اجرای وظیفه ناموفق بود"}"
                     } finally {
-                        isEnabled = true
+                        runButton.isEnabled = true
+                        runButton.text = "اجرای وظیفه روی همین گوشی"
                     }
                 }
             }
@@ -214,21 +207,56 @@ class MainActivity : Activity() {
         }
         BrowserRuntime.attach(browser)
         root.addView(status)
-        root.addView(provider)
-        root.addView(endpoint)
-        root.addView(apiKey)
-        root.addView(model)
-        root.addView(save)
-        root.addView(downloadModel)
-        root.addView(address)
-        root.addView(openAddress)
-        root.addView(goal)
-        root.addView(run)
-        root.addView(TextView(this).apply {
+        // Keep the browser visible and put all controls in a scrollable panel.
+        // On compact phones the previous fixed-height layout pushed the Run button
+        // below the screen, making the app appear unresponsive.
+        root.addView(browser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.2f))
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        controls.addView(provider)
+        controls.addView(endpoint)
+        controls.addView(apiKey)
+        controls.addView(model)
+        controls.addView(save)
+        controls.addView(chooseModel)
+        controls.addView(address)
+        controls.addView(openAddress)
+        controls.addView(goal)
+        controls.addView(run)
+        controls.addView(TextView(this).apply {
             text = "حالت local: مدل روی گوشی اجرا می‌شود و متن صفحه به سرور هوش مصنوعی ارسال نمی‌شود."
         })
-        root.addView(browser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(controls)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+    }
+
+    @Deprecated("Use Activity Result APIs in a future UI refresh")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_GGUF_MODEL && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            status.text = "در حال کپی مدل به فضای خصوصی برنامه..."
+            scope.launch {
+                try {
+                    val file = LocalModelManager.importModel(this@MainActivity, uri)
+                    LlamaCppRuntime.unload()
+                    provider.setSelection(1)
+                    AgentPrefs.get(this@MainActivity).edit().putString("provider", "local").apply()
+                    status.text = "مدل آماده شد: " + file.name + " (" + (file.length() / (1024 * 1024)) + " مگابایت). برای اجرای آفلاین آماده است."
+                } catch (error: Throwable) {
+                    status.text = "انتقال مدل ناموفق بود: " + (error.message ?: "خطای ناشناخته")
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val REQUEST_GGUF_MODEL = 7102
     }
 
     private suspend fun confirmAction(message: String): Boolean =
