@@ -141,6 +141,13 @@ try {
     try {
       await ensureBrowser()
       const pageText = await page!.locator("body").innerText().catch(() => "")
+      if (config.mode === "online") {
+        const accepted = (await rl.question("هدف و متن صفحه به مدل آنلاین ارسال شود؟ (y/N): ")).trim().toLowerCase()
+        if (accepted !== "y") {
+          console.log("ارسال به مدل آنلاین لغو شد.")
+          continue
+        }
+      }
       const steps = await plan(goal, pageText)
       const result = await execute(steps)
       if (result.length) console.log("نتیجه:", result.join("\n---\n"))
