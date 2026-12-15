@@ -58,7 +58,8 @@ class OpenAICompatibleProvider(private val config: ModelConfig) : AgentModelProv
             if (status !in 200..299) error("Model API returned HTTP $status: ${response.take(500)}")
             val content = JSONObject(response).getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").getString("content")
-            val jsonText = content.substringAfter("{", "").let { "{$it" }.substringBeforeLast("}") + "}"
+            val jsonText = Regex("\\{[\\s\\S]*}").find(content)?.value
+                ?: error("Model response did not contain a JSON object.")
             JSONObject(jsonText).optJSONArray("steps") ?: error("Model response did not contain a steps array.")
         } finally {
             connection.disconnect()
