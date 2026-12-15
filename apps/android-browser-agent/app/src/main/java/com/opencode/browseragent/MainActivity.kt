@@ -1,6 +1,7 @@
 package com.opencode.browseragent
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
 import android.view.ViewGroup
@@ -21,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -105,9 +108,24 @@ class MainActivity : Activity() {
                 isEnabled = false
                 scope.launch {
                     try {
-                        LocalTaskRunner.run(goal.text.toString(), AgentModelFactory.create(config)) { message ->
-                            status.text = message
-                        }
+                        LocalTaskRunner.run(
+                            goal.text.toString(),
+                            AgentModelFactory.create(config),
+                            confirm = { message ->
+                                suspendCancellableCoroutine { continuation ->
+                                    val dialog = AlertDialog.Builder(this@MainActivity)
+                                        .setTitle("تأیید عملیات مرورگر")
+                                        .setMessage(message)
+                                        .setPositiveButton("تأیید") { _, _ -> if (continuation.isActive) continuation.resume(true) }
+                                        .setNegativeButton("لغو") { _, _ -> if (continuation.isActive) continuation.resume(false) }
+                                        .setOnCancelListener { if (continuation.isActive) continuation.resume(false) }
+                                        .create()
+                                    continuation.invokeOnCancellation { dialog.dismiss() }
+                                    dialog.show()
+                                }
+                            },
+                            report = { message -> status.text = message }
+                        )
                     } catch (error: Throwable) {
                         status.text = "خطا: ${error.message ?: "اجرای وظیفه ناموفق بود"}"
                     } finally {
