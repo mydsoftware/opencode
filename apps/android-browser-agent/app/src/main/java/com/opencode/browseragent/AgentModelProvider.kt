@@ -1,5 +1,6 @@
 package com.opencode.browseragent
 
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -67,16 +68,10 @@ class OpenAICompatibleProvider(private val config: ModelConfig) : AgentModelProv
     }
 }
 
-class LocalModelProvider : AgentModelProvider {
-    override suspend fun plan(goal: String, pageContext: String): JSONArray {
-        error("On-device model runtime is not installed yet. The provider interface is ready for a local engine.")
-    }
-}
-
 object AgentModelFactory {
-    fun create(config: ModelConfig): AgentModelProvider = when (config.provider) {
+    fun create(config: ModelConfig, context: Context): AgentModelProvider = when (config.provider) {
         "online" -> OpenAICompatibleProvider(config)
-        "local" -> LocalModelProvider()
+        "local" -> LocalModelProvider(context.applicationContext)
         else -> error("Choose an AI provider or use manual browser controls.")
     }
 }
