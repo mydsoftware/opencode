@@ -2,7 +2,7 @@ name: Browser Agent Android
 
 on:
   push:
-    branches: [feature/personal-agent]
+    branches: [feature/personal-agent, feat/standalone-device-agents]
     paths:
       - "apps/android-browser-agent/**"
       - ".github/workflows/browser-agent-android.yml"
