@@ -2,7 +2,7 @@ name: Browser Agent
 
 on:
   push:
-    branches: [feature/personal-agent]
+    branches: [feature/personal-agent, feat/standalone-device-agents]
     paths:
       - "packages/browser-agent/**"
       - "packages/app/src/browser-agent/**"
@@ -30,5 +30,7 @@ jobs:
         run: bun install --no-save
       - name: Test browser-agent HTTP, WebSocket and task lifecycle
         run: bun run --cwd packages/browser-agent test
+      - name: Compile standalone Windows browser agent
+        run: bun build packages/browser-agent/src/windows-agent.ts --target=bun --external playwright --outdir /tmp/opencode-browser-agent
       - name: Typecheck OpenCode dashboard
         run: bun run --cwd packages/app typecheck
