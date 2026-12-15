@@ -2,7 +2,7 @@ name: Browser Agent Android
 
 on:
   push:
-    branches: [feature/personal-agent, feat/standalone-device-agents]
+    branches: [feature/personal-agent, feat/standalone-device-agents, feat/android-ondevice-llm]
     paths:
       - "apps/android-browser-agent/**"
       - ".github/workflows/browser-agent-android.yml"
@@ -25,7 +25,7 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "8.13"
       - name: Assemble Android debug APK
         working-directory: apps/android-browser-agent
         run: gradle :app:assembleDebug
