@@ -2,7 +2,7 @@ name: Browser Agent Android
 
 on:
   push:
-    branches: [feature/personal-agent, feat/standalone-device-agents, feat/android-ondevice-llm]
+    branches: [feature/personal-agent, feat/standalone-device-agents, feat/android-ondevice-llm, feat/android-gguf-local-model]
     paths:
       - "apps/android-browser-agent/**"
       - ".github/workflows/browser-agent-android.yml"
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: android-actions/setup-android@v3\n        with:\n          packages: 'ndk;29.0.13113456 cmake;3.31.6'\n      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
