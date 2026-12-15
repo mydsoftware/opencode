@@ -47,8 +47,12 @@ const safeUrl = async (raw: string) => {
 }
 
 const plan = async (goal: string, pageText: string): Promise<Step[]> => {
-  if (config.mode === "online" && !config.endpoint.startsWith("https://")) {
+  const modelUrl = new URL(config.endpoint)
+  if (config.mode === "online" && modelUrl.protocol !== "https:") {
     throw new Error("Online model endpoint must use HTTPS.")
+  }
+  if (config.mode === "local" && !["127.0.0.1", "::1", "localhost"].includes(modelUrl.hostname)) {
+    throw new Error("Local model endpoint must run on this Windows device (loopback only).")
   }
   const response = await fetch(config.endpoint.replace(/\/$/, "") + "/chat/completions", {
     method: "POST",
@@ -109,6 +113,8 @@ const execute = async (steps: Step[]) => {
       if (accepted !== "y") throw new Error("User declined click action.")
       await current.locator(step.selector).first().click({ timeout: 10_000 })
     } else if (step.type === "fill") {
+      const accepted = (await rl.question(`اجازه ورود متن در «${step.selector}» داده می‌شود؟ (y/N): `)).trim().toLowerCase()
+      if (accepted !== "y") throw new Error("User declined form input.")
       await current.locator(step.selector).first().fill(step.value, { timeout: 10_000 })
     } else if (step.type === "scroll") await current.mouse.wheel(step.x ?? 0, step.y ?? 500)
     else if (step.type === "text") output.push(step.selector
