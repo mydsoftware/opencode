@@ -5,7 +5,7 @@ plugins {
 android {
     namespace = "com.opencode.browseragent"
     compileSdk = 35
-    ndkVersion = "27.2.12479018"
+    ndkVersion = "29.0.13113456"
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -38,7 +38,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+            version = "3.31.6"
         }
     }
     packaging {
