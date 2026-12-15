@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
+import android.text.InputType
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -66,6 +67,7 @@ class MainActivity : Activity() {
         }
         apiKey = EditText(this).apply {
             hint = "کلید API"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(prefs.getString("apiKey", ""))
         }
         model = EditText(this).apply {
@@ -108,22 +110,14 @@ class MainActivity : Activity() {
                 isEnabled = false
                 scope.launch {
                     try {
+                        if (config.provider == "online" && !confirmAction("متن صفحه جاری برای ساخت برنامه به سرویس مدل آنلاین ارسال می‌شود. ادامه می‌دهید؟")) {
+                            status.text = "ارسال اطلاعات صفحه لغو شد."
+                            return@launch
+                        }
                         LocalTaskRunner.run(
                             goal.text.toString(),
                             AgentModelFactory.create(config),
-                            confirm = { message ->
-                                suspendCancellableCoroutine { continuation ->
-                                    val dialog = AlertDialog.Builder(this@MainActivity)
-                                        .setTitle("تأیید عملیات مرورگر")
-                                        .setMessage(message)
-                                        .setPositiveButton("تأیید") { _, _ -> if (continuation.isActive) continuation.resume(true) }
-                                        .setNegativeButton("لغو") { _, _ -> if (continuation.isActive) continuation.resume(false) }
-                                        .setOnCancelListener { if (continuation.isActive) continuation.resume(false) }
-                                        .create()
-                                    continuation.invokeOnCancellation { dialog.dismiss() }
-                                    dialog.show()
-                                }
-                            },
+                            confirm = { message -> confirmAction(message) },
                             report = { message -> status.text = message }
                         )
                     } catch (error: Throwable) {
@@ -167,6 +161,20 @@ class MainActivity : Activity() {
         root.addView(browser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
     }
+
+
+    private suspend fun confirmAction(message: String): Boolean =
+        suspendCancellableCoroutine { continuation ->
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("تأیید عملیات مرورگر")
+                .setMessage(message)
+                .setPositiveButton("تأیید") { _, _ -> if (continuation.isActive) continuation.resume(true) }
+                .setNegativeButton("لغو") { _, _ -> if (continuation.isActive) continuation.resume(false) }
+                .setOnCancelListener { if (continuation.isActive) continuation.resume(false) }
+                .create()
+            continuation.invokeOnCancellation { dialog.dismiss() }
+            dialog.show()
+        }
 
     override fun onDestroy() {
         BrowserRuntime.webView?.let { BrowserRuntime.detach(it); it.destroy() }
