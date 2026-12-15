@@ -4,7 +4,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object LocalTaskRunner {
-    suspend fun run(goal: String, provider: AgentModelProvider, report: (String) -> Unit) {
+    suspend fun run(
+        goal: String,
+        provider: AgentModelProvider,
+        confirm: suspend (String) -> Boolean,
+        report: (String) -> Unit
+    ) {
         require(goal.isNotBlank()) { "Enter a task first." }
         val pageText = runCatching {
             BrowserRuntime.evaluate("document.body ? document.body.innerText : ''") as? String ?: ""
@@ -20,13 +25,17 @@ object LocalTaskRunner {
                     BrowserRuntime.navigate(url)
                 }
                 "click" -> {
-                    val selector = JSONObject.quote(step.getString("selector"))
-                    checked("(() => { const e=document.querySelector($selector); if(!e) return JSON.stringify({ok:false,error:'Element not found'}); e.click(); return JSON.stringify({ok:true}) })()")
+                    val selector = step.getString("selector")
+                    require(confirm("اجازه کلیک روی عنصر «$selector» داده می‌شود؟")) { "کاربر عملیات کلیک را تأیید نکرد." }
+                    val quoted = JSONObject.quote(selector)
+                    checked("(() => { const e=document.querySelector($quoted); if(!e) return JSON.stringify({ok:false,error:'Element not found'}); e.click(); return JSON.stringify({ok:true}) })()")
                 }
                 "fill" -> {
-                    val selector = JSONObject.quote(step.getString("selector"))
+                    val selector = step.getString("selector")
+                    require(confirm("اجازه ورود متن در فیلد «$selector» داده می‌شود؟")) { "کاربر ورود اطلاعات را تأیید نکرد." }
+                    val quoted = JSONObject.quote(selector)
                     val value = JSONObject.quote(step.getString("value"))
-                    checked("(() => { const e=document.querySelector($selector); if(!e) return JSON.stringify({ok:false,error:'Element not found'}); e.focus(); e.value=$value; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return JSON.stringify({ok:true}) })()")
+                    checked("(() => { const e=document.querySelector($quoted); if(!e) return JSON.stringify({ok:false,error:'Element not found'}); if(e.type==='password') return JSON.stringify({ok:false,error:'Password fields are blocked'}); e.focus(); e.value=$value; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return JSON.stringify({ok:true}) })()")
                 }
                 "text" -> {
                     val selector = JSONObject.quote(step.optString("selector", "body"))
