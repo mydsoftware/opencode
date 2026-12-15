@@ -1,7 +1,7 @@
 import { lookup } from "node:dns/promises"
 import { createInterface } from "node:readline/promises"
 import { stdin, stdout } from "node:process"
-import { chromium, type BrowserContext, type Page } from "playwright"
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright"
 
 type Step =
   | { type: "goto"; url: string }
@@ -82,13 +82,14 @@ const plan = async (goal: string, pageText: string): Promise<Step[]> => {
 }
 
 const rl = createInterface({ input: stdin, output: stdout })
+let browser: Browser | undefined
 let context: BrowserContext | undefined
 let page: Page | undefined
 let stopped = false
 
 const ensureBrowser = async () => {
   if (context && page && !page.isClosed()) return
-  const browser = await chromium.launch({ headless: false })
+  browser = await chromium.launch({ headless: false })
   context = await browser.newContext()
   await context.route("**/*", async route => {
     try {
@@ -151,5 +152,6 @@ try {
 } finally {
   stopped = true
   await context?.close()
+  await browser?.close()
   rl.close()
 }
