@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var status: TextView
     private lateinit var goal: EditText
+    private lateinit var address: EditText
     private lateinit var endpoint: EditText
     private lateinit var apiKey: EditText
     private lateinit var model: EditText
@@ -68,7 +69,16 @@ class MainActivity : Activity() {
             hint = "نام مدل"
             setText(prefs.getString("model", "gpt-4o-mini"))
         }
-        goal = EditText(this).apply { hint = "مثلاً: سایت موردنظر را باز کن و عنوان صفحه را بخوان" }
+        address = EditText(this).apply { hint = "https://example.com" }
+        val openAddress = Button(this).apply {
+            text = "باز کردن سایت"
+            setOnClickListener {
+                val url = address.text.toString().trim()
+                if (!BrowserRuntime.safeUrl(url)) status.text = "فقط نشانی HTTPS عمومی مجاز است."
+                else scope.launch { try { BrowserRuntime.navigate(url) } catch (error: Throwable) { status.text = error.message ?: "خطا در باز کردن سایت" } }
+            }
+        }
+        goal = EditText(this).apply { hint = "مثلاً: عنوان صفحه را بخوان و خلاصه کن" }
         val save = Button(this).apply {
             text = "ذخیره تنظیمات مدل"
             setOnClickListener {
@@ -131,6 +141,8 @@ class MainActivity : Activity() {
         root.addView(apiKey)
         root.addView(model)
         root.addView(save)
+        root.addView(address)
+        root.addView(openAddress)
         root.addView(goal)
         root.addView(run)
         root.addView(TextView(this).apply { text = "مرورگر داخلی مستقل؛ بدون اتصال به ویندوز، Pairing یا سرور مرکزی." })
