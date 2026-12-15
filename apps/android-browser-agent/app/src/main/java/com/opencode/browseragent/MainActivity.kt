@@ -18,6 +18,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -139,6 +140,7 @@ class MainActivity : Activity() {
         }
         goal = EditText(this).apply { hint = "مثلاً: عنوان صفحه را بخوان و خلاصه کن" }
         val run = Button(this).apply {
+            val runButton = this
             text = "اجرای وظیفه روی همین گوشی"
             setOnClickListener {
                 val selectedProvider = provider.selectedItem.toString()
@@ -154,7 +156,9 @@ class MainActivity : Activity() {
                     .putString("apiKey", config.apiKey)
                     .putString("model", config.model)
                     .apply()
-                isEnabled = false
+                runButton.isEnabled = false
+                runButton.text = "در حال اجرا..."
+                status.text = "در حال آماده‌سازی اجرای دستور..."
                 scope.launch {
                     try {
                         if (config.provider == "local" && !LocalModelManager.isInstalled(this@MainActivity)) {
@@ -176,7 +180,8 @@ class MainActivity : Activity() {
                     } catch (error: Throwable) {
                         status.text = "خطا: ${error.message ?: "اجرای وظیفه ناموفق بود"}"
                     } finally {
-                        isEnabled = true
+                        runButton.isEnabled = true
+                        runButton.text = "اجرای وظیفه روی همین گوشی"
                     }
                 }
             }
@@ -202,20 +207,31 @@ class MainActivity : Activity() {
         }
         BrowserRuntime.attach(browser)
         root.addView(status)
-        root.addView(provider)
-        root.addView(endpoint)
-        root.addView(apiKey)
-        root.addView(model)
-        root.addView(save)
-        root.addView(chooseModel)
-        root.addView(address)
-        root.addView(openAddress)
-        root.addView(goal)
-        root.addView(run)
-        root.addView(TextView(this).apply {
+        // Keep the browser visible and put all controls in a scrollable panel.
+        // On compact phones the previous fixed-height layout pushed the Run button
+        // below the screen, making the app appear unresponsive.
+        root.addView(browser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.2f))
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        controls.addView(provider)
+        controls.addView(endpoint)
+        controls.addView(apiKey)
+        controls.addView(model)
+        controls.addView(save)
+        controls.addView(chooseModel)
+        controls.addView(address)
+        controls.addView(openAddress)
+        controls.addView(goal)
+        controls.addView(run)
+        controls.addView(TextView(this).apply {
             text = "حالت local: مدل روی گوشی اجرا می‌شود و متن صفحه به سرور هوش مصنوعی ارسال نمی‌شود."
         })
-        root.addView(browser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(controls)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
     }
 
