@@ -109,7 +109,8 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
-        val downloadModel = Button(this).apply {
+        lateinit var downloadModel: Button
+        downloadModel = Button(this).apply {
             text = "دانلود مدل محلی Qwen3 (حدود 614 مگابایت)"
             setOnClickListener {
                 provider.setSelection(1)
