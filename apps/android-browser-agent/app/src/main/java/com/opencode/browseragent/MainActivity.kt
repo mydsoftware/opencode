@@ -109,28 +109,27 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
-        lateinit var downloadModel: Button
-        downloadModel = Button(this).apply {
+        val downloadModel = Button(this).apply {
             text = "دانلود مدل محلی Qwen3 (حدود 614 مگابایت)"
-            setOnClickListener {
-                provider.setSelection(1)
-                isEnabled = false
-                status.text = "در حال اتصال و دانلود مدل؛ برنامه را نبند..."
-                scope.launch {
-                    try {
-                        LocalModelManager.download(this@MainActivity) { downloaded, total ->
-                            val percent = if (total > 0) (downloaded * 100 / total).toInt() else 0
-                            status.post {
-                                status.text = "دریافت مدل محلی: $percent٪ (${downloaded / (1024 * 1024)} مگابایت)"
-                            }
+        }
+        downloadModel.setOnClickListener {
+            provider.setSelection(1)
+            downloadModel.isEnabled = false
+            status.text = "در حال اتصال و دانلود مدل؛ برنامه را نبند..."
+            scope.launch {
+                try {
+                    LocalModelManager.download(this@MainActivity) { downloaded, total ->
+                        val percent = if (total > 0) (downloaded * 100 / total).toInt() else 0
+                        status.post {
+                            status.text = "دریافت مدل محلی: $percent٪ (${downloaded / (1024 * 1024)} مگابایت)"
                         }
-                        status.text = "مدل محلی دانلود و سلامت آن تأیید شد. اکنون می‌توانی آفلاین کار کنی."
-                        downloadModel.text = "مدل محلی نصب است"
-                    } catch (error: Throwable) {
-                        status.text = "دانلود مدل ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
-                    } finally {
-                        downloadModel.isEnabled = true
                     }
+                    status.text = "مدل محلی دانلود و سلامت آن تأیید شد. اکنون می‌توانی آفلاین کار کنی."
+                    downloadModel.text = "مدل محلی نصب است"
+                } catch (error: Throwable) {
+                    status.text = "دانلود مدل ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
+                } finally {
+                    downloadModel.isEnabled = true
                 }
             }
         }
