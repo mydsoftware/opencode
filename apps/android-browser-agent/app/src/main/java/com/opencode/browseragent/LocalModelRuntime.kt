@@ -31,14 +31,15 @@ object LocalModelManager {
     private const val FILE_NAME = "Qwen3-0.6B.litertlm"
     private const val MODEL_URL =
         "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm"
+    private const val EXPECTED_SIZE_BYTES = 613722264L
     private const val EXPECTED_SHA256 =
-        "c5f39b419192678c6e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
+        "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
 
     fun modelFile(context: Context): File = File(context.filesDir, FILE_NAME)
 
     fun isInstalled(context: Context): Boolean {
         val file = modelFile(context)
-        return file.isFile && file.length() >= 500L * 1024L * 1024L
+        return file.isFile && file.length() == EXPECTED_SIZE_BYTES
     }
 
     suspend fun download(
@@ -85,7 +86,7 @@ object LocalModelManager {
             require(actualHash.equals(EXPECTED_SHA256, ignoreCase = true)) {
                 "سلامت فایل مدل تأیید نشد؛ فایل ناقص یا تغییر یافته است."
             }
-            require(partial.length() >= 500L * 1024L * 1024L) { "فایل مدل ناقص است." }
+            require(partial.length() == EXPECTED_SIZE_BYTES) { "اندازه فایل مدل با نسخه معتبر مطابقت ندارد." }
             check(partial.renameTo(destination)) { "ذخیره فایل مدل ناموفق بود." }
             destination
         } catch (error: Throwable) {
