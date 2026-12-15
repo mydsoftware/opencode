@@ -2,7 +2,7 @@ name: Browser Agent
 
 on:
   push:
-    branches: [feature/personal-agent]
+    branches: [feature/personal-agent, feat/standalone-device-agents]
     paths:
       - "packages/browser-agent/**"
       - "packages/app/src/browser-agent/**"
