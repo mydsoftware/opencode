@@ -49,6 +49,12 @@ object LocalModelManager {
                 }
             }
             require(partial.length() >= MIN_MODEL_BYTES) { "فایل GGUF ناقص یا بسیار کوچک است." }
+            val magic = ByteArray(4)
+            partial.inputStream().buffered().use { input ->
+                require(input.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") {
+                    "ساختار فایل معتبر GGUF نیست."
+                }
+            }
             require(expectedSize <= 0 || partial.length() == expectedSize) { "کپی فایل مدل کامل نشد." }
             if (destination.exists()) destination.delete()
             check(partial.renameTo(destination)) { "ذخیره مدل در فضای خصوصی برنامه ناموفق بود." }
