@@ -24,9 +24,6 @@ permissions:
   - action: shell
     resource: "git diff *"
     effect: allow
-  - action: shell
-    resource: "*"
-    effect: deny
 ---
 
 # مأموریت بازبینی
