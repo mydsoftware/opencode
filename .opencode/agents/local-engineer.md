@@ -31,22 +31,43 @@ permissions:
     resource: "code-reviewer"
     effect: allow
   - action: shell
+    resource: "git push"
+    effect: ask
+  - action: shell
     resource: "git push *"
     effect: ask
   - action: shell
-    resource: "git reset --hard *"
+    resource: "git reset *"
     effect: ask
   - action: shell
-    resource: "git clean -fd*"
+    resource: "git clean *"
+    effect: ask
+  - action: shell
+    resource: "git restore *"
+    effect: ask
+  - action: shell
+    resource: "git checkout -- *"
     effect: ask
   - action: shell
     resource: "Remove-Item *"
     effect: ask
   - action: shell
-    resource: "rm -rf *"
+    resource: "rm *"
+    effect: ask
+  - action: shell
+    resource: "del *"
+    effect: ask
+  - action: shell
+    resource: "rmdir *"
     effect: ask
   - action: shell
     resource: "format *"
+    effect: ask
+  - action: shell
+    resource: "npm publish *"
+    effect: ask
+  - action: shell
+    resource: "bun publish *"
     effect: ask
   - action: shell
     resource: "diskpart *"
