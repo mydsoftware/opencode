@@ -5,11 +5,30 @@ on:
     branches:
       - feat/windows-embedded-llama-runtime
     paths:
+      - "packages/desktop/src/main/service/embedded-llama.ts"
+      - "packages/desktop/src/main/service/embedded-llama.test.ts"
+      - "packages/desktop/src/main/ipc-handlers/app.ts"
+      - "packages/desktop/src/main/desktop.ts"
+      - "packages/desktop/src/shared/ipc-rpc/app.ts"
+      - "packages/desktop/package.json"
+      - "package.json"
+      - "bun.lock"
+      - "bun.lockb"
       - "scripts/windows/Test-EmbeddedLlama.ps1"
       - "docs/local-models/WINDOWS-EMBEDDED-RUNTIME-PHASE1.fa.md"
+      - "docs/local-models/WINDOWS-EMBEDDED-RUNTIME-PHASE2.fa.md"
       - ".github/workflows/windows-embedded-llama-validation.yml"
   pull_request:
     paths:
+      - "packages/desktop/src/main/service/embedded-llama.ts"
+      - "packages/desktop/src/main/service/embedded-llama.test.ts"
+      - "packages/desktop/src/main/ipc-handlers/app.ts"
+      - "packages/desktop/src/main/desktop.ts"
+      - "packages/desktop/src/shared/ipc-rpc/app.ts"
+      - "packages/desktop/package.json"
+      - "package.json"
+      - "bun.lock"
+      - "bun.lockb"
       - "scripts/windows/Test-EmbeddedLlama.ps1"
       - ".github/workflows/windows-embedded-llama-validation.yml"
   workflow_dispatch:
@@ -18,11 +37,20 @@ permissions:
   contents: read
 
 jobs:
-  powershell-static-validation:
+  desktop-runtime-validation:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Parse PowerShell script
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Test embedded llama runtime
+        run: bun --cwd packages/desktop test src/main/service/embedded-llama.test.ts
+      - name: Typecheck desktop package
+        run: bun run --cwd packages/desktop typecheck
+      - name: Parse PowerShell smoke test
         shell: pwsh
         run: |
           $tokens = $null
@@ -40,7 +68,7 @@ jobs:
         shell: pwsh
         run: |
           $source = Get-Content "scripts/windows/Test-EmbeddedLlama.ps1" -Raw
-          if ($source -notmatch '127\.0\.0\.1') { throw "Runtime must bind to loopback." }
+          if ($source -notmatch '127\\.0\\.0\\.1') { throw "Runtime must bind to loopback." }
           if ($source -notmatch '--api-key') { throw "A per-run API key is required." }
           if ($source -notmatch 'finally') { throw "The child process must be stopped in finally." }
-          if ($source -match '0\.0\.0\.0|--tools|--agent') { throw "Unsafe network or agent flags detected in inference smoke test." }
+          if ($source -match '0\\.0\\.0\\.0|--tools|--agent') { throw "Unsafe network or agent flags detected in inference smoke test." }
