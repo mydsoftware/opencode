@@ -120,6 +120,7 @@ Workflow این فاز اکنون با تغییر فایل‌های Runtime/IPC 
 - نصب وابستگی‌ها با lockfile ثابت
 - اجرای تست‌های واحد Embedded Llama Runtime
 - اجرای Typecheck بسته دسکتاپ
+- بررسی build/syntax اسکریپت یکپارچه‌سازی Bun
 - Parse و بررسی safeguardهای اسکریپت PowerShell
 
 وضعیت اجرای CI باید از صفحه Actions شاخه بررسی شود؛ ثبت Workflow به‌تنهایی به معنی موفقیت اجرای آن نیست.
