@@ -71,13 +71,34 @@ export const appHandlers = AppRpcs.toLayer(
           setNativeTranslations(bundle)
         }),
       AppRelaunch: () => Effect.sync(lifecycle.relaunch),
-      AppEmbeddedLlamaStatus: () => Effect.sync(() => embeddedLlamaRuntime.status()),
-      AppEmbeddedLlamaStart: (config) => promise(() => embeddedLlamaRuntime.start(config)),
-      AppEmbeddedLlamaStop: () => promise(() => embeddedLlamaRuntime.stop()).pipe(Effect.as(null)),
+      AppEmbeddedLlamaStatus: (_request, context) =>
+        Effect.sync(() => {
+          assertAppRenderer(handoff, context)
+          return embeddedLlamaRuntime.status()
+        }),
+      AppEmbeddedLlamaStart: (config, context) =>
+        promise(() => {
+          assertAppRenderer(handoff, context)
+          return embeddedLlamaRuntime.start(config)
+        }),
+      AppEmbeddedLlamaStop: (_request, context) =>
+        promise(() => {
+          assertAppRenderer(handoff, context)
+          return embeddedLlamaRuntime.stop()
+        }).pipe(Effect.as(null)),
     })
   }),
 )
 
 function promise<A>(evaluate: () => A | Promise<A>) {
   return Effect.tryPromise(async () => evaluate()).pipe(Effect.orDie)
+}
+
+function assertAppRenderer(handoff: IpcPortHandoff, context: Parameters<typeof sender>[1]) {
+  const contents = sender(handoff, context)
+  const win = BrowserWindow.fromWebContents(contents)
+
+  if (!win || win.isDestroyed() || win.webContents !== contents || !getWindowID(win)) {
+    throw new Error("Embedded llama runtime is only available to the application's own renderer")
+  }
 }
