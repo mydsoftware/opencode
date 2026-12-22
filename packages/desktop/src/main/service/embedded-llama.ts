@@ -55,6 +55,7 @@ export class EmbeddedLlamaRuntime {
   #logs: string[] = []
   #startPromise?: Promise<EmbeddedLlamaStatus>
   #stopPromise?: Promise<void>
+  #stopRequested = false
 
   status(): EmbeddedLlamaStatus {
     return {
@@ -97,6 +98,7 @@ export class EmbeddedLlamaRuntime {
     if (!Number.isInteger(contextSize) || contextSize < 256) throw new Error("contextSize must be an integer >= 256")
     if (!Number.isInteger(gpuLayers) || gpuLayers < 0) throw new Error("gpuLayers must be a non-negative integer")
 
+    this.#stopRequested = false
     this.#state = "starting"
     this.#config = { ...config, contextSize, gpuLayers }
     this.#lastError = undefined
@@ -104,6 +106,7 @@ export class EmbeddedLlamaRuntime {
 
     try {
       await Promise.all([access(config.serverPath), access(config.modelPath)])
+      if (this.#stopRequested) throw new Error("llama-server startup was canceled")
       const port = await availablePort()
       const host = "127.0.0.1"
       const endpoint = `http://${host}:${port}`
@@ -159,6 +162,7 @@ export class EmbeddedLlamaRuntime {
 
   async stop(): Promise<void> {
     if (this.#stopPromise) return this.#stopPromise
+    this.#stopRequested = true
     if (this.#startPromise) {
       try {
         await this.#startPromise
@@ -194,6 +198,7 @@ export class EmbeddedLlamaRuntime {
   async #waitUntilReady(timeoutMs: number): Promise<void> {
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {
+      if (this.#stopRequested) throw new Error("llama-server startup was canceled")
       const child = this.#child
       if (!child || child.exitCode !== null || child.signalCode !== null || this.#state === "failed") {
         throw new Error(this.#lastError ?? "llama-server exited before becoming healthy")
@@ -263,3 +268,6 @@ async function availablePort(): Promise<number> {
   await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
   return port
 }
+
+/** Shared instance owned by the Electron main process. */
+export const embeddedLlamaRuntime = new EmbeddedLlamaRuntime()
