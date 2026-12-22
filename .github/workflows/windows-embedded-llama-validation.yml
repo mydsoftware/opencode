@@ -15,6 +15,7 @@ on:
       - "bun.lock"
       - "bun.lockb"
       - "scripts/windows/Test-EmbeddedLlama.ps1"
+      - "scripts/windows/Test-EmbeddedLlamaRuntime.ts"
       - "docs/local-models/WINDOWS-EMBEDDED-RUNTIME-PHASE1.fa.md"
       - "docs/local-models/WINDOWS-EMBEDDED-RUNTIME-PHASE2.fa.md"
       - ".github/workflows/windows-embedded-llama-validation.yml"
@@ -50,6 +51,8 @@ jobs:
         run: bun --cwd packages/desktop test src/main/service/embedded-llama.test.ts
       - name: Typecheck desktop package
         run: bun run --cwd packages/desktop typecheck
+      - name: Validate Bun integration smoke test syntax
+        run: bun build scripts/windows/Test-EmbeddedLlamaRuntime.ts --target=bun --outdir "$env:RUNNER_TEMP/myd-runtime-smoke-check"
       - name: Parse PowerShell smoke test
         shell: pwsh
         run: |
