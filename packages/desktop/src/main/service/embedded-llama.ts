@@ -100,6 +100,12 @@ export class EmbeddedLlamaRuntime {
     return this.#startPromise
   }
 
+  /** Stop the current server, then start a fresh process with the supplied configuration. */
+  async restart(config: EmbeddedLlamaConfig): Promise<EmbeddedLlamaStatus> {
+    await this.stop()
+    return this.start(config)
+  }
+
   async #start(config: EmbeddedLlamaConfig): Promise<EmbeddedLlamaStatus> {
     if (!config.serverPath.trim() || !config.modelPath.trim()) {
       throw new Error("llama-server path and GGUF model path are required")
