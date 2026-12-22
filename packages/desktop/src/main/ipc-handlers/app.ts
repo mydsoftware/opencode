@@ -94,7 +94,7 @@ function promise<A>(evaluate: () => A | Promise<A>) {
   return Effect.tryPromise(async () => evaluate()).pipe(Effect.orDie)
 }
 
-function assertAppRenderer(handoff: IpcPortHandoff, context: Parameters<typeof sender>[1]) {
+function assertAppRenderer(handoff: Parameters<typeof sender>[0], context: Parameters<typeof sender>[1]) {
   const contents = sender(handoff, context)
   const win = BrowserWindow.fromWebContents(contents)
 
