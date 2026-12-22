@@ -14,6 +14,7 @@ import { finishFirstLaunchOnboarding, isFirstLaunchOnboardingPending } from "../
 import { BackgroundService } from "../service/background-service"
 import { getKeepServiceRunning, setKeepServiceRunning } from "../service/keep-running"
 import { SidecarCredentials } from "../service/sidecar-credentials"
+import { embeddedLlamaRuntime } from "../service/embedded-llama"
 import { getWindowID, setBackgroundColor } from "../windows"
 import { sender } from "./context"
 
@@ -70,6 +71,9 @@ export const appHandlers = AppRpcs.toLayer(
           setNativeTranslations(bundle)
         }),
       AppRelaunch: () => Effect.sync(lifecycle.relaunch),
+      AppEmbeddedLlamaStatus: () => Effect.sync(() => embeddedLlamaRuntime.status()),
+      AppEmbeddedLlamaStart: (config) => promise(() => embeddedLlamaRuntime.start(config)),
+      AppEmbeddedLlamaStop: () => promise(() => embeddedLlamaRuntime.stop()).pipe(Effect.as(null)),
     })
   }),
 )
