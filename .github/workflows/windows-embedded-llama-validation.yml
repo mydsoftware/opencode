@@ -1,0 +1,78 @@
+name: Windows Embedded Llama Validation
+
+on:
+  push:
+    branches:
+      - feat/windows-embedded-llama-runtime
+    paths:
+      - "packages/desktop/src/main/service/embedded-llama.ts"
+      - "packages/desktop/src/main/service/embedded-llama.test.ts"
+      - "packages/desktop/src/main/ipc-handlers/app.ts"
+      - "packages/desktop/src/main/desktop.ts"
+      - "packages/desktop/src/shared/ipc-rpc/app.ts"
+      - "packages/desktop/package.json"
+      - "package.json"
+      - "bun.lock"
+      - "bun.lockb"
+      - "scripts/windows/Test-EmbeddedLlama.ps1"
+      - "scripts/windows/Test-EmbeddedLlamaRuntime.ts"
+      - "docs/local-models/WINDOWS-EMBEDDED-RUNTIME-PHASE1.fa.md"
+      - "docs/local-models/WINDOWS-EMBEDDED-RUNTIME-PHASE2.fa.md"
+      - ".github/workflows/windows-embedded-llama-validation.yml"
+  pull_request:
+    paths:
+      - "packages/desktop/src/main/service/embedded-llama.ts"
+      - "packages/desktop/src/main/service/embedded-llama.test.ts"
+      - "packages/desktop/src/main/ipc-handlers/app.ts"
+      - "packages/desktop/src/main/desktop.ts"
+      - "packages/desktop/src/shared/ipc-rpc/app.ts"
+      - "packages/desktop/package.json"
+      - "package.json"
+      - "bun.lock"
+      - "bun.lockb"
+      - "scripts/windows/Test-EmbeddedLlama.ps1"
+      - "scripts/windows/Test-EmbeddedLlamaRuntime.ts"
+      - ".github/workflows/windows-embedded-llama-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-runtime-validation:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Test embedded llama runtime
+        run: bun --cwd packages/desktop test src/main/service/embedded-llama.test.ts
+      - name: Typecheck desktop package
+        run: bun run --cwd packages/desktop typecheck
+      - name: Validate Bun integration smoke test syntax
+        run: bun build scripts/windows/Test-EmbeddedLlamaRuntime.ts --target=bun --outdir "$env:RUNNER_TEMP/myd-runtime-smoke-check"
+      - name: Parse PowerShell smoke test
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "scripts/windows/Test-EmbeddedLlama.ps1",
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List
+            exit 1
+          }
+      - name: Check local-only runtime safeguards
+        shell: pwsh
+        run: |
+          $source = Get-Content "scripts/windows/Test-EmbeddedLlama.ps1" -Raw
+          if ($source -notmatch '127\.0\.0\.1') { throw "Runtime must bind to loopback." }
+          if ($source -notmatch '--api-key') { throw "A per-run API key is required." }
+          if ($source -notmatch 'finally') { throw "The child process must be stopped in finally." }
+          if ($source -match '0\.0\.0\.0|--tools|--agent') { throw "Unsafe network or agent flags detected in inference smoke test." }
