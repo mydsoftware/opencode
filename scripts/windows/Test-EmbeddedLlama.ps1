@@ -74,7 +74,7 @@ try {
         model = $modelId
         messages = @(
             @{ role = "system"; content = "You are a concise assistant. Answer in the same language as the user." },
-            @{ role = "user"; content = "Reply briefly in Persian and confirm that the local model is running." }
+            @{ role = "user"; content = "Reply with exactly this token and nothing else: LOCAL_MODEL_OK" }
         )
         temperature = 0.1
         max_tokens = 128
@@ -93,6 +93,9 @@ try {
         $reasoningLength = if ($null -ne $message.reasoning_content) { ([string]$message.reasoning_content).Length } else { 0 }
         $completionTokens = if ($response.usage) { $response.usage.completion_tokens } else { "unknown" }
         throw "The chat endpoint returned no user-visible assistant content. finish_reason='$finishReason'; completion_tokens='$completionTokens'; reasoning_content_length='$reasoningLength'. Check the stderr log for the matching run."
+    }
+    if ($answer.Trim() -ne "LOCAL_MODEL_OK") {
+        throw "The model returned content but did not satisfy the smoke-test sentinel. Expected='LOCAL_MODEL_OK'; actual='$answer'; finish_reason='$($choice.finish_reason)'."
     }
     Write-Host ""
     Write-Host "PASS: local GGUF inference completed." -ForegroundColor Green
