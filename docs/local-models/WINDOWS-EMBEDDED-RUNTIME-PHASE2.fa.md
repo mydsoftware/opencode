@@ -80,6 +80,39 @@ bun --cwd packages/desktop test src/main/service/embedded-llama.test.ts
 bun run --cwd packages/desktop typecheck
 ```
 
+### تست یکپارچه واقعی Runtime
+
+اسکریپت قابل‌بازتولید در مخزن:
+
+`scripts/windows/Test-EmbeddedLlamaRuntime.ts`
+
+این تست همان چرخه واقعی Runtime را اجرا می‌کند: start، دریافت connection داخلی، درخواست احراز هویت‌شده health، inference روی `/completion`، حذف بلوک خالی Qwen3 از خروجی برای مقایسه sentinel، و stop در بلوک `finally`.
+
+اجرای آن در PowerShell:
+
+```powershell
+$env:MYD_LLAMA_SERVER = "D:\\AI\\llama.cpp\\cuda12\\llama-server.exe"
+$env:MYD_LLAMA_MODEL = "D:\\AI\\Qwen3-4B-Q4_K_M.gguf"
+$env:MYD_LLAMA_CONTEXT_SIZE = "2048"
+$env:MYD_LLAMA_GPU_LAYERS = "5"
+bun run scripts/windows/Test-EmbeddedLlamaRuntime.ts
+```
+
+خروجی اجرای واقعی کاربر برای این نسخه از Runtime:
+
+```text
+START: ready
+HEALTH HTTP: 200
+INFERENCE HTTP: 200
+NORMALIZED OUTPUT: "MYD_RUNTIME_OK"
+SENTINEL PASS: true
+INTEGRATION TEST: PASS
+FINAL STATE: stopped
+RUNTIME CLEANUP: PASS
+```
+
+این تست با llama.cpp و مدل GGUF محلی اجرا می‌شود؛ GitHub-hosted CI فقط syntax/build harness، unit tests و typecheck را اجرا می‌کند و ادعای اجرای مدل GPU در runner ابری ندارد.
+
 ### اعتبارسنجی خودکار GitHub Actions
 
 Workflow این فاز اکنون با تغییر فایل‌های Runtime/IPC و وابستگی‌های مرتبط فعال می‌شود و این مراحل را اجرا می‌کند:
