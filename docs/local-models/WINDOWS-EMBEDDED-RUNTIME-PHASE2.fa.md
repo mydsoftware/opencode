@@ -55,16 +55,40 @@ Handlerها در `packages/desktop/src/main/ipc-handlers/app.ts` قرار دار
 - ثبت خطای فایل‌های Runtime یا مدل ناموجود
 - مستقل بودن آرایه لاگ خروجی از state داخلی
 
-### اجرای تست روی محیط توسعه
+### نتیجه اعتبارسنجی محلی
 
-از ریشه مخزن:
+در تاریخ ۲۰۲۶-۱۲-۲۲، روی محیط Windows توسعه‌دهنده، پس از دریافت آخرین تغییرات شاخه:
+
+```text
+6 pass
+0 fail
+16 expect() calls
+Ran 6 tests across 1 file.
+```
+
+Typecheck دسکتاپ نیز موفق شد:
+
+```text
+No type errors in 3,942 files across 2 projects
+```
+
+فرمان‌های بازتولید:
 
 ```powershell
 bun --cwd packages/desktop test src/main/service/embedded-llama.test.ts
 bun run --cwd packages/desktop typecheck
 ```
 
-این دو دستور باید روی محیط توسعه اجرا شوند؛ صرف ثبت فایل تست در GitHub به معنی اجرای موفق آن نیست.
+### اعتبارسنجی خودکار GitHub Actions
+
+Workflow این فاز اکنون با تغییر فایل‌های Runtime/IPC و وابستگی‌های مرتبط فعال می‌شود و این مراحل را اجرا می‌کند:
+
+- نصب وابستگی‌ها با lockfile ثابت
+- اجرای تست‌های واحد Embedded Llama Runtime
+- اجرای Typecheck بسته دسکتاپ
+- Parse و بررسی safeguardهای اسکریپت PowerShell
+
+وضعیت اجرای CI باید از صفحه Actions شاخه بررسی شود؛ ثبت Workflow به‌تنهایی به معنی موفقیت اجرای آن نیست.
 
 ## مرز مسئولیت این فاز
 
