@@ -9,10 +9,20 @@ import { ApplicationLifecycle } from "./lifecycle"
 import { DesktopLogging } from "./native/logging"
 import { BackgroundService } from "./service/background-service"
 import { DesktopCli } from "./service/desktop-cli"
+import { embeddedLlamaRuntime } from "./service/embedded-llama"
 import { marks } from "./lifecycle/marks"
 
 // Everything above has been loaded and evaluated by now; the layers start below.
 marks.bundle = Date.now()
+
+// A managed local model process must never outlive the desktop application.
+let llamaShutdownStarted = false
+app.on("before-quit", (event) => {
+  if (llamaShutdownStarted || embeddedLlamaRuntime.status().state === "stopped") return
+  event.preventDefault()
+  llamaShutdownStarted = true
+  void embeddedLlamaRuntime.stop().finally(() => app.quit())
+})
 
 const runIpc = Effect.fn("Desktop.runIpc")(function* () {
   const lifecycle = yield* ApplicationLifecycle.Service
