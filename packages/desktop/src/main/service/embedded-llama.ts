@@ -172,6 +172,7 @@ export class EmbeddedLlamaRuntime {
     }
     if (!this.#child || this.#child.exitCode !== null || this.#child.signalCode !== null) {
       this.#state = "stopped"
+      this.#child = undefined
       this.#apiKey = undefined
       this.#endpoint = undefined
       return
@@ -180,11 +181,12 @@ export class EmbeddedLlamaRuntime {
     this.#stopPromise = (async () => {
       this.#state = "stopping"
       const child = this.#child!
-      const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()))
       child.kill()
-      const timeout = new Promise<void>((resolve) => setTimeout(resolve, STOP_TIMEOUT_MS))
-      await Promise.race([exited, timeout])
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
+      const exited = await waitForChildClose(child, STOP_TIMEOUT_MS)
+      if (!exited) {
+        child.kill("SIGKILL")
+        await waitForChildClose(child, 2_000)
+      }
       this.#state = "stopped"
       this.#apiKey = undefined
       this.#endpoint = undefined
@@ -242,11 +244,11 @@ export class EmbeddedLlamaRuntime {
       return
     }
     child.kill()
-    await Promise.race([
-      new Promise<void>((resolve) => child.once("exit", () => resolve())),
-      new Promise<void>((resolve) => setTimeout(resolve, STOP_TIMEOUT_MS)),
-    ])
-    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
+    const exited = await waitForChildClose(child, STOP_TIMEOUT_MS)
+    if (!exited) {
+      child.kill("SIGKILL")
+      await waitForChildClose(child, 2_000)
+    }
     this.#child = undefined
     this.#apiKey = undefined
     this.#endpoint = undefined
@@ -271,3 +273,21 @@ async function availablePort(): Promise<number> {
 
 /** Shared instance owned by the Electron main process. */
 export const embeddedLlamaRuntime = new EmbeddedLlamaRuntime()
+
+function waitForChildClose(child: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
+
+  return new Promise((resolve) => {
+    const onClose = () => {
+      clearTimeout(timer)
+      resolve(true)
+    }
+    const timer = setTimeout(() => {
+      child.off("close", onClose)
+      resolve(false)
+    }, timeoutMs)
+
+    child.once("close", onClose)
+    if (child.exitCode !== null || child.signalCode !== null) onClose()
+  })
+}
