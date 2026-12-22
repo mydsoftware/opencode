@@ -78,6 +78,34 @@ export const AppSetNativeTranslations = Rpc.make("AppSetNativeTranslations", {
 
 export const AppRelaunch = Rpc.make("AppRelaunch")
 
+
+const EmbeddedLlamaStatus = Schema.Struct({
+  state: Schema.Literals(["stopped", "starting", "ready", "stopping", "failed"]),
+  modelPath: Schema.optionalKey(Schema.String),
+  endpoint: Schema.optionalKey(Schema.String),
+  pid: Schema.optionalKey(Schema.Number),
+  gpuLayers: Schema.optionalKey(Schema.Number),
+  startedAt: Schema.optionalKey(Schema.Number),
+  lastError: Schema.optionalKey(Schema.String),
+  logTail: Schema.Array(Schema.String),
+})
+
+export const AppEmbeddedLlamaStatus = Rpc.make("AppEmbeddedLlamaStatus", { success: EmbeddedLlamaStatus })
+
+export const AppEmbeddedLlamaStart = Rpc.make("AppEmbeddedLlamaStart", {
+  payload: {
+    serverPath: Schema.String,
+    modelPath: Schema.String,
+    contextSize: Schema.optionalKey(Schema.Number),
+    gpuLayers: Schema.optionalKey(Schema.Number),
+    startupTimeoutMs: Schema.optionalKey(Schema.Number),
+    requestTimeoutMs: Schema.optionalKey(Schema.Number),
+  },
+  success: EmbeddedLlamaStatus,
+})
+
+export const AppEmbeddedLlamaStop = Rpc.make("AppEmbeddedLlamaStop", { success: Schema.Null })
+
 export const AppRpcs = RpcGroup.make(
   AppAwaitInitialization,
   AppReconnectService,
@@ -98,4 +126,7 @@ export const AppRpcs = RpcGroup.make(
   AppRecordFatalRendererError,
   AppSetNativeTranslations,
   AppRelaunch,
+  AppEmbeddedLlamaStatus,
+  AppEmbeddedLlamaStart,
+  AppEmbeddedLlamaStop,
 )
