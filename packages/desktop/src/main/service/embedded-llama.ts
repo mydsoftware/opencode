@@ -56,6 +56,9 @@ export class EmbeddedLlamaRuntime {
   #startPromise?: Promise<EmbeddedLlamaStatus>
   #stopPromise?: Promise<void>
   #stopRequested = false
+  #healthTimer?: ReturnType<typeof setInterval>
+  #healthCheckInFlight = false
+  #healthFailures = 0
 
   status(): EmbeddedLlamaStatus {
     return {
@@ -141,6 +144,7 @@ export class EmbeddedLlamaRuntime {
         this.#appendLog(`process error: ${error.message}`)
       })
       child.once("exit", (code, signal) => {
+        this.#clearHealthMonitor()
         if (this.#state === "stopping" || this.#state === "stopped") return
         this.#state = code === 0 ? "stopped" : "failed"
         if (code !== 0) this.#lastError = `llama-server exited (code=${code}, signal=${signal ?? "none"})`
@@ -151,6 +155,9 @@ export class EmbeddedLlamaRuntime {
 
       await this.#waitUntilReady(config.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS)
       this.#state = "ready"
+      this.#healthFailures = 0
+      this.#healthTimer = setInterval(() => void this.#checkHealth(), 5_000)
+      this.#healthTimer.unref?.()
       return this.status()
     } catch (error) {
       this.#lastError = error instanceof Error ? error.message : String(error)
@@ -163,6 +170,7 @@ export class EmbeddedLlamaRuntime {
   async stop(): Promise<void> {
     if (this.#stopPromise) return this.#stopPromise
     this.#stopRequested = true
+    this.#clearHealthMonitor()
     if (this.#startPromise) {
       try {
         await this.#startPromise
@@ -221,6 +229,34 @@ export class EmbeddedLlamaRuntime {
     throw new Error(`Timed out waiting for llama-server health after ${timeoutMs}ms`)
   }
 
+  async #checkHealth() {
+    if (this.#state !== "ready" || !this.#endpoint || this.#healthCheckInFlight) return
+    this.#healthCheckInFlight = true
+    try {
+      const response = await fetch(`${this.#endpoint}/health`, {
+        signal: AbortSignal.timeout(this.#config?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS),
+      })
+      const body = response.ok ? ((await response.json()) as { status?: string }) : undefined
+      if (body?.status !== "ok") throw new Error(`health endpoint returned HTTP ${response.status}`)
+      this.#healthFailures = 0
+    } catch (error) {
+      this.#healthFailures += 1
+      if (this.#healthFailures >= 3) {
+        this.#state = "failed"
+        this.#lastError = `llama-server failed 3 consecutive health checks: ${error instanceof Error ? error.message : String(error)}`
+        this.#appendLog(this.#lastError)
+        this.#clearHealthMonitor()
+      }
+    } finally {
+      this.#healthCheckInFlight = false
+    }
+  }
+
+  #clearHealthMonitor() {
+    if (this.#healthTimer) clearInterval(this.#healthTimer)
+    this.#healthTimer = undefined
+  }
+
   #capture(stream: NodeJS.ReadableStream | null, label: string) {
     stream?.on("data", (chunk: Buffer | string) => {
       for (const line of String(chunk).split(/\r?\n/)) {
@@ -236,6 +272,7 @@ export class EmbeddedLlamaRuntime {
   }
 
   async #terminateChild() {
+    this.#clearHealthMonitor()
     const child = this.#child
     if (!child || child.exitCode !== null || child.signalCode !== null) {
       this.#child = undefined
