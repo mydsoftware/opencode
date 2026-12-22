@@ -106,6 +106,18 @@ export const AppEmbeddedLlamaStart = Rpc.make("AppEmbeddedLlamaStart", {
 
 export const AppEmbeddedLlamaStop = Rpc.make("AppEmbeddedLlamaStop", { success: Schema.Null })
 
+export const AppEmbeddedLlamaRestart = Rpc.make("AppEmbeddedLlamaRestart", {
+  payload: {
+    serverPath: Schema.String,
+    modelPath: Schema.String,
+    contextSize: Schema.optionalKey(Schema.Number),
+    gpuLayers: Schema.optionalKey(Schema.Number),
+    startupTimeoutMs: Schema.optionalKey(Schema.Number),
+    requestTimeoutMs: Schema.optionalKey(Schema.Number),
+  },
+  success: EmbeddedLlamaStatus,
+})
+
 export const AppRpcs = RpcGroup.make(
   AppAwaitInitialization,
   AppReconnectService,
@@ -129,4 +141,5 @@ export const AppRpcs = RpcGroup.make(
   AppEmbeddedLlamaStatus,
   AppEmbeddedLlamaStart,
   AppEmbeddedLlamaStop,
+  AppEmbeddedLlamaRestart,
 )
