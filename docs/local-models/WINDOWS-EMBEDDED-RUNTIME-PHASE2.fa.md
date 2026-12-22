@@ -91,8 +91,8 @@ bun run --cwd packages/desktop typecheck
 اجرای آن در PowerShell:
 
 ```powershell
-$env:MYD_LLAMA_SERVER = "D:\\AI\\llama.cpp\\cuda12\\llama-server.exe"
-$env:MYD_LLAMA_MODEL = "D:\\AI\\Qwen3-4B-Q4_K_M.gguf"
+$env:MYD_LLAMA_SERVER = "D:\AI\llama.cpp\cuda12\llama-server.exe"
+$env:MYD_LLAMA_MODEL = "D:\AI\Qwen3-4B-Q4_K_M.gguf"
 $env:MYD_LLAMA_CONTEXT_SIZE = "2048"
 $env:MYD_LLAMA_GPU_LAYERS = "5"
 bun run scripts/windows/Test-EmbeddedLlamaRuntime.ts
