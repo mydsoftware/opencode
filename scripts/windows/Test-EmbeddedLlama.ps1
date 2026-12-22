@@ -77,17 +77,28 @@ try {
             @{ role = "user"; content = "Reply briefly in Persian and confirm that the local model is running." }
         )
         temperature = 0.1
-        max_tokens = 64
+        max_tokens = 128
         stream = $false
+        # Qwen3 defaults to a thinking phase. Disable it for this short smoke test
+        # so the completion budget is used for a user-visible assistant answer.
+        chat_template_kwargs = @{ enable_thinking = $false }
     } | ConvertTo-Json -Depth 8
     Write-Host "[4/4] Sending one local chat-completion request..."
     $response = Invoke-RestMethod -Method Post -Uri "$baseUrl/v1/chat/completions" -Headers $headers -ContentType "application/json" -Body $body -TimeoutSec $RequestTimeoutSec
-    $answer = [string]$response.choices[0].message.content
-    if ([string]::IsNullOrWhiteSpace($answer)) { throw "The chat endpoint returned an empty assistant message." }
+    $choice = @($response.choices)[0]
+    $message = $choice.message
+    $answer = [string]$message.content
+    if ([string]::IsNullOrWhiteSpace($answer)) {
+        $finishReason = [string]$choice.finish_reason
+        $reasoningLength = if ($null -ne $message.reasoning_content) { ([string]$message.reasoning_content).Length } else { 0 }
+        $completionTokens = if ($response.usage) { $response.usage.completion_tokens } else { "unknown" }
+        throw "The chat endpoint returned no user-visible assistant content. finish_reason='$finishReason'; completion_tokens='$completionTokens'; reasoning_content_length='$reasoningLength'. Check the stderr log for the matching run."
+    }
     Write-Host ""
     Write-Host "PASS: local GGUF inference completed." -ForegroundColor Green
     Write-Host "Model: $modelId"
     Write-Host "Answer: $answer"
+    Write-Host "Finish reason: $($choice.finish_reason)"
     if ($response.usage) {
         Write-Host "Prompt tokens: $($response.usage.prompt_tokens)"
         Write-Host "Completion tokens: $($response.usage.completion_tokens)"
