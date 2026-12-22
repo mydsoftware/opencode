@@ -86,6 +86,11 @@ export const appHandlers = AppRpcs.toLayer(
           assertAppRenderer(handoff, context)
           return embeddedLlamaRuntime.stop()
         }).pipe(Effect.as(null)),
+      AppEmbeddedLlamaRestart: (config, context) =>
+        promise(() => {
+          assertAppRenderer(handoff, context)
+          return embeddedLlamaRuntime.restart(config)
+        }),
     })
   }),
 )
