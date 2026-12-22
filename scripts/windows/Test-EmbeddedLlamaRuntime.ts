@@ -16,14 +16,8 @@ let failed = false
 
 try {
   console.log("[1/6] Starting embedded runtime...")
-  const status = await runtime.start({
-    serverPath,
-    modelPath,
-    contextSize,
-    gpuLayers,
-  })
-
-  if (status.state !== "ready") throw new Error(`Runtime state is ${status.state}, expected ready`)
+  const status = await runtime.start({ serverPath, modelPath, contextSize, gpuLayers })
+  if (status.state !== "ready") throw new Error(\`Runtime state is \${status.state}, expected ready\`)
   console.log("START: ready")
   console.log("PID:", status.pid)
   console.log("GPU LAYERS:", status.gpuLayers)
@@ -35,28 +29,28 @@ try {
   console.log("API KEY: HIDDEN")
 
   console.log("[3/6] Checking health...")
-  const health = await fetch(`${connection.endpoint}/health`, {
-    headers: { Authorization: `Bearer ${connection.apiKey}` },
+  const health = await fetch(\`\${connection.endpoint}/health\`, {
+    headers: { Authorization: \`Bearer \${connection.apiKey}\` },
   })
-  if (!health.ok) throw new Error(`Health check returned HTTP ${health.status}`)
+  if (!health.ok) throw new Error(\`Health check returned HTTP \${health.status}\`)
   console.log("HEALTH HTTP:", health.status)
 
   console.log("[4/6] Running local inference...")
-  const response = await fetch(`${connection.endpoint}/completion`, {
+  const response = await fetch(\`\${connection.endpoint}/completion\`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${connection.apiKey}`,
+      Authorization: \`Bearer \${connection.apiKey}\`,
     },
     body: JSON.stringify({
       prompt:
-        "<|im_start|>system\\n" +
+        "<|im_start|>system\n" +
         "Follow instructions exactly. Return only the requested token." +
-        "<|im_end|>\\n" +
-        "<|im_start|>user\\n" +
-        `Reply with exactly this token: ${expected} /no_think` +
-        "<|im_end|>\\n" +
-        "<|im_start|>assistant\\n",
+        "<|im_end|>\n" +
+        "<|im_start|>user\n" +
+        \`Reply with exactly this token: \${expected} /no_think\` +
+        "<|im_end|>\n" +
+        "<|im_start|>assistant\n",
       n_predict: 128,
       temperature: 0.7,
       top_p: 0.8,
@@ -65,16 +59,16 @@ try {
     }),
   })
   const result = (await response.json()) as { content?: string }
-  if (!response.ok) throw new Error(`Inference returned HTTP ${response.status}`)
+  if (!response.ok) throw new Error(\`Inference returned HTTP \${response.status}\`)
 
   const rawOutput = typeof result.content === "string" ? result.content : ""
-  const normalizedOutput = rawOutput.replace(/<think>[\\s\\S]*?<\\/think>/gi, "").trim()
+  const normalizedOutput = rawOutput.replace(/<think>[\s\S]*?<\/think>/gi, "").trim()
   console.log("RAW OUTPUT:", JSON.stringify(rawOutput))
   console.log("NORMALIZED OUTPUT:", JSON.stringify(normalizedOutput))
 
   console.log("[5/6] Validating sentinel...")
   if (normalizedOutput !== expected) {
-    throw new Error(`Sentinel mismatch: expected ${expected}, received ${normalizedOutput || "<empty>"}`)
+    throw new Error(\`Sentinel mismatch: expected \${expected}, received \${normalizedOutput || "<empty>"}\`)
   }
   console.log("SENTINEL PASS: true")
   console.log("INTEGRATION TEST: PASS")
