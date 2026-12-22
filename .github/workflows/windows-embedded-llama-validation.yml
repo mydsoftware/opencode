@@ -31,6 +31,7 @@ on:
       - "bun.lock"
       - "bun.lockb"
       - "scripts/windows/Test-EmbeddedLlama.ps1"
+      - "scripts/windows/Test-EmbeddedLlamaRuntime.ts"
       - ".github/workflows/windows-embedded-llama-validation.yml"
   workflow_dispatch:
 
