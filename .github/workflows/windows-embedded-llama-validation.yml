@@ -68,7 +68,7 @@ jobs:
         shell: pwsh
         run: |
           $source = Get-Content "scripts/windows/Test-EmbeddedLlama.ps1" -Raw
-          if ($source -notmatch '127\\.0\\.0\\.1') { throw "Runtime must bind to loopback." }
+          if ($source -notmatch '127\.0\.0\.1') { throw "Runtime must bind to loopback." }
           if ($source -notmatch '--api-key') { throw "A per-run API key is required." }
           if ($source -notmatch 'finally') { throw "The child process must be stopped in finally." }
-          if ($source -match '0\\.0\\.0\\.0|--tools|--agent') { throw "Unsafe network or agent flags detected in inference smoke test." }
+          if ($source -match '0\.0\.0\.0|--tools|--agent') { throw "Unsafe network or agent flags detected in inference smoke test." }
