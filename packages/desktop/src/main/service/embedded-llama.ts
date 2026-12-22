@@ -85,6 +85,14 @@ export class EmbeddedLlamaRuntime {
     if (this.#stopPromise) {
       return this.#stopPromise.then(() => this.start(config))
     }
+    if (
+      this.#state === "failed" &&
+      this.#child &&
+      this.#child.exitCode === null &&
+      this.#child.signalCode === null
+    ) {
+      return this.stop().then(() => this.start(config))
+    }
 
     this.#startPromise = this.#start(config).finally(() => {
       this.#startPromise = undefined
