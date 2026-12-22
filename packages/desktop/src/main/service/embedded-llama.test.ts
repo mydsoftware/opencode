@@ -9,6 +9,16 @@ describe("EmbeddedLlamaRuntime", () => {
     expect(runtime.connection()).toBeUndefined()
   })
 
+  test("restart stops the current runtime before validating the replacement configuration", async () => {
+    const runtime = new EmbeddedLlamaRuntime()
+
+    await expect(runtime.restart({ serverPath: "", modelPath: "" })).rejects.toThrow(
+      "llama-server path and GGUF model path are required",
+    )
+    expect(runtime.status().state).toBe("stopped")
+    expect(runtime.connection()).toBeUndefined()
+  })
+
   test("rejects empty executable and model paths without spawning a process", async () => {
     const runtime = new EmbeddedLlamaRuntime()
 
